@@ -57,11 +57,9 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(spacing: 0) {
             AppIconTile(size: DS.Material.welcomeIcon)
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text("Sigma").font(DS.Font.welcomeWordmark)
-                Text("flow").font(DS.Font.welcomeWordmarkAccent)
-            }
-            .padding(.top, DS.Space.wide)
+            Text("Sigmaflow")
+                .font(DS.Font.welcomeWordmark)
+                .padding(.top, DS.Space.wide)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("SigmaFlow")
             StepLine("You talk faster than you type. Hold one key, speak naturally, and SigmaFlow writes it into any app.")

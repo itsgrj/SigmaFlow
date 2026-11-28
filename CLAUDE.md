@@ -236,8 +236,9 @@ and `localModelName` (exported); `LocalModels.saved` reads the same keys off the
 - **In Figma** (19 Nov 2026): the two-group chooser on 7.5 to 7.8, and Your own model's states
   as 7.15 to 7.18.
 
-Provider marks on the Styles page load from `Resources/ProviderMarks/` as template images,
-so they render in the current ink and stay inside the monochrome rule.
+`Resources/ProviderMarks/` (Anthropic, OpenRouter, Apple) still ships, but no view draws the
+marks any more (checked 28 Nov 2026): the Styles chooser names its engines in words. The Paper
+file keeps them on its Imagery page in case they come back.
 
 ### Meetings
 
@@ -1070,12 +1071,17 @@ localhost:8765, and `.github/workflows/pages.yml` publishes it on every push to 
 size, radius, duration and material token. **Views must not contain literal values** — add a
 token instead.
 
-The current direction is **monochrome**: white is the only ink, the dark *Death of Socrates*
-render sits behind the content at full strength with no scrim, a solid black sidebar carries
-the ASCII wordmark, IBM Plex Sans for prose and Plex Mono for data. Sharp edges (radius
-tokens exist but resolve to 0), no gradients, nothing blinks. The one exception to
-monochrome is the live audio meter, which reads system green. Recording reads through
-weight, not color.
+The direction since 10 Oct 2026 is **Geist on a native Mac frame** (this paragraph described the
+earlier monochrome system until 28 Nov 2026, when the Paper file was built from the code and the
+drift showed): Vercel's Geist dark gray scale is the whole palette, dark only. The *Death of
+Socrates* sits behind every page in colour under `paintingScrim` (black at 58%), with glass
+surfaces over it (`DS.Color.glass`, cards radius 8, controls radius 6, the window 11, the overlay
+12). Geist Pixel Square is the only text face, the wordmark included (one solid "Sigmaflow";
+the Circle shape once meant for "flow" never rendered, and on 28 Nov 2026 Gokul kept the solid
+look and the code was made to say so); Geist Mono carries paths and counters. Pixel has one
+weight, so emphasis reads through ink, never weight. No gradients, nothing blinks. The one
+colour is the live audio meter's green; Insights borrows GitHub's greens for its squares and
+nothing else.
 
 `UI/MainWindow.swift` is the shell: nine pages in the reviewed order — Models, Dictations
 (called Transcriptions until 19 Nov 2026; the code, `Section.transcriptions`, `TranscriptionsPage`
@@ -1100,12 +1106,17 @@ Every scroll view takes `.scrollEdgeFade()`: the content fades out at an edge wi
 beyond it (Gokul asked, 16 Oct 2026). It fades the content, it paints nothing, so the
 no-gradients rule still holds.
 
-**The design lives in the Figma file "[ SIGMAFLOW ]"** (key `ucHDq8KTA5W3xmG1ssf1mX`,
-made 20 Oct 2026 from main): every screen, tab, state and flow, built from components and
-variables named after `DS`. Since 20 Oct 2026 (Gokul) a change to how the app looks or behaves is
-drawn there first, then the code follows; when they disagree, update whichever is behind before
-anything else. How it is built and redrawn: [docs/figma/README.md](docs/figma/README.md). The earlier
-file "SigmaFlow 1.0" (`TX8R9zWm5H3YS9WaqO3JBJ`, drawn by `docs/mockups/figma/`) is history. Page furniture
+**The design lives in Paper.design** (since 28 Nov 2026, Gokul bought it to replace Figma): the
+file "SigmaFlow for Mac" (id `01M8F5H1CS0853NZ8EJ8X0NE3P`, team SIGMA, folder Projects ›
+SigmaFlow), built fresh from the app's code and renders rather than imported, to a professional
+standard: tokens named after `DS`, masters for every primitive and pattern, screens named
+Page / Tab / State, only what ships. A change to how the app looks or behaves is drawn there
+first, then the code follows; when they disagree, update whichever is behind before anything
+else. How it is built, its ids and its rules: [docs/paper/README.md](docs/paper/README.md).
+Paper's fonts need `python3 Tools/paper-fonts.py` once per Mac. The Figma file "[ SIGMAFLOW ]"
+(`ucHDq8KTA5W3xmG1ssf1mX`, [docs/figma/README.md](docs/figma/README.md)) is frozen history; the
+"Figma 3.21"-style references elsewhere in this file point into it. The earlier file
+"SigmaFlow 1.0" (`TX8R9zWm5H3YS9WaqO3JBJ`, drawn by `docs/mockups/figma/`) is older history. Page furniture
 (`PageHeader`, `TabStrip`, `SearchBox`, `ListToolbar`, `EditorRow`, `PopupButton`,
 `GrowingTextArea`, `GaugeLine`, `ProgressLine`, `CopyButton`) lives in `UI/Equipment.swift`.
 
@@ -1116,17 +1127,17 @@ a Learned tag, a toast, or an engineering fact. Since 13 Oct 2026 Your data open
 SigmaFlow folder card (the path opens Finder, Change re-points it); its old "Show the folder"
 button, which opened the hidden Application Support folder, is gone.
 
-**Comparing a build against the Figma window:** screen recording is not granted to the
+**Comparing a build against the Paper file:** screen recording is not granted to the
 shell, so the app draws itself.
 `/Applications/SigmaFlow.app/Contents/MacOS/SigmaFlow --snapshot-dir DIR --pages models,styles/custom`
 writes `DIR/<page>[-<tab>].png` at 1160×760 through SwiftUI's `ImageRenderer` and quits;
 `--snapshot-size 980x620` draws at the window's minimum instead, which is where a page
-built for the Figma width breaks first.
+built for the 1160 width breaks first.
 Text fields and switches render as the renderer's yellow stand-in and the sidebar loses its
 vibrancy; everything else is the real layout. Pages lay out flat (no scroll view) in that
 mode via `\.isSnapshotting`, and lists show `DS.Material.snapshotRows` rows.
 
-> AGENTS.md now describes the same monochrome system. `DS` remains the source of truth.
+> AGENTS.md may still describe the monochrome system. `DS` remains the source of truth.
 
 ## Docs that have drifted
 

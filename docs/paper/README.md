@@ -1,0 +1,107 @@
+# The Paper file "SigmaFlow for Mac"
+
+SigmaFlow's design lives in Paper.design since 28 Nov 2026. It replaced the Figma file
+"[ SIGMAFLOW ]" (`ucHDq8KTA5W3xmG1ssf1mX`, see [../figma/README.md](../figma/README.md)), which
+stays frozen as history.
+
+- File: "SigmaFlow for Mac", id `01M8F5H1CS0853NZ8EJ8X0NE3P`,
+  <https://app.paper.design/file/01M8F5H1CS0853NZ8EJ8X0NE3P>
+- Where: team SIGMA, folder Projects › SigmaFlow. Beside it: an Archive folder (retired files,
+  never deleted). Two more files are planned: "SigmaFlow Website" (from `site/`) and
+  "SigmaFlow Explorations" (ideas not built yet, one page per idea, dated).
+- Built fresh from the code and the app's own renders, not imported from Figma: Paper detaches
+  components and variables on paste and drops glass, and the Figma file had been drawn by a
+  beginner. Gokul asked for the standard an experienced design team would set.
+
+## The rules
+
+1. **Screens and Overlays show only what ships**, in the version on the Cover. A design not built
+   yet goes in Explorations and moves here the day it ships.
+2. **Draw here first, then code.** When the file and the app disagree, update whichever is behind
+   before anything else.
+3. **Tokens mirror `DS`** (Sources/SigmaFlow/UI/DesignSystem.swift) and each says which `DS` name
+   it is. No literal colour or size in a design; add the token in the app and here in the same
+   change. Shadows, blurs and motion have no Paper token; they are written on Tokens, Space and
+   shape.
+4. **Masters, until Paper has components.** Paper has no linked components yet (its docs list them
+   as coming). The Components pages hold one master per state; screens use copies
+   (`<x-paper-clone>` or duplicate), never new drawings. When a master changes, find its copies by
+   layer name (`find_nodes`) and change them too. When Paper ships components, each master
+   becomes one.
+5. **Names.** Artboards are `Page / Tab / State` (`Meetings / Transcript / Playing`), never
+   numbers. Masters are `Kind / Variant / State` (`Button / Secondary / Hover`,
+   `Icon / microphone`). Every layer is named for its role; no `Frame 12`.
+6. **Content is made up** and plausible (Northwind, Maya Chen, the Q1 launch, a Vercel deploy):
+   never a real dictation, meeting, colleague or customer. UI copy is the app's own, verbatim.
+   No middle dots or em dashes.
+7. **Checked against the app.** Screens are 1160 by 760, the window's size, so the app's renders
+   lay over them: `SigmaFlow --snapshot-dir DIR --pages models,styles/custom`. A screen counts as
+   done once checked that way.
+
+## Pages
+
+| Page | id | What |
+| --- | --- | --- |
+| Cover | p-1-0 | Name, the version last checked |
+| Read me | p-2-0 | These rules, for whoever opens the file |
+| Tokens | p-3-0 | Colour, Type, Space and shape boards |
+| Icons | p-4-0 | The 44 Carbon icons, 16 px masters |
+| Imagery | p-5-0 | The painting, app icon, provider marks, book covers |
+| Primitives | p-6-0 | Buttons, inputs, choices, labels, indicators |
+| Patterns | p-7-0 | Page head, cards and rows, list card, empty state |
+| Shell | p-8-0 | Sidebar parts and the Window master |
+| Overlay kit | p-9-0 | Masters for every floating panel |
+| 00 First open | p-A-0 | The setup window, step by step |
+| 01 Models to 09 Settings | p-B-0 to p-J-0 | One page per sidebar page, in sidebar order |
+| 10 Overlays | p-K-0 | The overlays in place on a desktop |
+| Flows | p-L-0 | Journeys built from copies of the screens |
+
+Dividers separate Foundations, Components, Screens and Flows in the page list.
+
+What the screen pages held on 28 Nov 2026, when the file was first built against 1.3.3:
+First open 14 (every step and its states), Models 3, Dictations 6 (History in five states,
+Insights), Meetings 9 (list, recording, transcribing, search, drop veil; transcript, playing,
+video, delete question), Conversations 2, Dictionary 4, Snippets 4, Styles 8 (defaults, custom,
+choosing a model, editing, your own model's four states), Autowrite 3, Settings 5 (each tab, the
+Dictation tab at full length, a browser not yet added), Overlays 12 on a 1440 by 900 desktop.
+The Overlay kit holds 31 masters. Meetings and Conversations were checked against renders of a
+made-up SigmaFlow folder (`--snapshot-root`); states the renderer cannot reach (an open editor,
+the AI model chooser, every overlay) were built from the code alone.
+
+## Making a screen
+
+1. Duplicate the Window master (`18E-0` on Shell) onto the screen's page
+   (`duplicate_nodes` with `parentId: "root_node_<pageId>"`). It carries the painting under its
+   scrim, the sidebar, the traffic lights and an empty Content frame with the page insets
+   (24 top, 28 sides and foot) and the 28 gap between header, tabs, toolbar and card.
+2. Move the selected fill in the sidebar to the screen's page, and swap the two icons' fills
+   (ink for the selected page, ink-secondary for the rest).
+3. Fill Content from copies of the Patterns and Primitives masters.
+4. Place it: a page's tabs are rows 1000 apart (760 + 240), a tab's states run left to right
+   1320 apart (1160 + 160), in the order they happen.
+5. Compare with the render at the same scale and fix before calling it done.
+
+Master ids worth knowing: Window `18E-0`; Page header `12A-0`; Tab strip `12N-0`; List toolbar
+`12Z-0`; Card with rows `13I-0`; List card with editor `14R-0`; Empty card `169-0`; Button
+Secondary `UH-0`, Inverted `U2-0`, Tertiary `V4-0`; Toggle On `XN-0`; Search `WU-0`; Popup
+`WN-0`; Path bar `11J-0`; Faint delete `11A-0`. The Icons page holds every `Icon / <name>`.
+
+## Fonts
+
+Geist Pixel ships its five shapes as one family at one weight, which Paper cannot tell apart, so
+it falls back to a system font. On a new Mac: install Geist, Geist Mono and Geist Pixel from
+`Resources/Fonts`, run `python3 Tools/paper-fonts.py` (installs Square and Circle as families of
+their own), then quit and reopen Paper. Circle is only for the website; the app's wordmark is all
+Square since 28 Nov 2026.
+
+## Things that look wrong and are not
+
+- **Text with padding gains a wrapper frame** named "Frame" when written as HTML. Pad the parent
+  instead, or rename the wrapper.
+- **SVG patterns do not render in Paper.** The Insights squares are one path for the empty days
+  under an SVG of the active ones, in a "Year grid" frame.
+- **Toggles are drawn**, matching the native small macOS switch tinted blue-700; the app uses
+  the system control.
+- **The traffic lights** sit on every screen; the app's own renders leave them out.
+- **The sidebar is the rail tint over the painting**, as the renders draw it; in the app it is
+  native vibrancy with that tint over it.

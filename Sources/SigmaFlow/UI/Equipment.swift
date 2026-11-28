@@ -314,16 +314,14 @@ struct AppIconTile: View {
     }
 }
 
-/// The wordmark: one word, "Sigma" in the Square shape and "flow" in the Circle shape.
-/// The product is written SigmaFlow in prose; this is a drawing of the name.
+/// The wordmark: one word, "Sigmaflow", all in the Square shape. "flow" was meant to be in
+/// the Circle shape but never rendered that way, and Gokul kept the solid look (28 Nov
+/// 2026). The product is written SigmaFlow in prose; this is a drawing of the name.
 struct Wordmark: View {
     var body: some View {
         HStack(spacing: DS.Space.wordmarkLogoGap) {
             AppIconTile()
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text("Sigma").font(DS.Font.wordmark)
-                Text("flow").font(DS.Font.wordmarkAccent)
-            }
+            Text("Sigmaflow").font(DS.Font.wordmark)
         }
         .foregroundStyle(DS.Color.ink)
         .accessibilityElement(children: .combine)

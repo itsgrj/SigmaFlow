@@ -514,23 +514,20 @@ enum DS {
 
     // MARK: - Type
 
-    /// Geist Pixel is the only text face. The Square shape is the base; the Circle shape is
-    /// a texture accent used in exactly one place, the second half of the wordmark. Geist
-    /// Mono carries code-like strings: paths, commands. All three ship in Resources/Fonts
-    /// under the OFL and register via ATSApplicationFontsPath.
+    /// Geist Pixel Square is the only text face, the wordmark included (the Circle shape
+    /// once drawn for "flow" never rendered, and the solid look stayed, 28 Nov 2026). Geist
+    /// Mono carries code-like strings: paths, commands. Both ship in Resources/Fonts under
+    /// the OFL and register via ATSApplicationFontsPath.
     ///
     /// Pixel has a single weight, so emphasis reads through ink, never through weight.
     enum Font {
         private static let pixel = "GeistPixel-Square"
-        private static let pixelAccent = "GeistPixel-Circle"
         private static let monoFace = "GeistMono-Regular"
 
         /// The toolbar title.
         static let title = pixelFont(22)
-        /// "Sigma" in the sidebar head.
+        /// The wordmark in the sidebar head.
         static let wordmark = pixelFont(28)
-        /// "flow" in the sidebar head.
-        static let wordmarkAccent = SwiftUI.Font.custom(pixelAccent, size: 28)
         /// Section labels, uppercase at the call site via `Eyebrow`.
         static let eyebrow = pixelFont(12)
         static let eyebrowTracking: CGFloat = 0.72
@@ -562,7 +559,6 @@ enum DS {
         /// into a title, and the labels on the drawn keyboard.
         static let welcomeTitle = pixelFont(26)
         static let welcomeWordmark = pixelFont(56)
-        static let welcomeWordmarkAccent = SwiftUI.Font.custom(pixelAccent, size: 56)
         static let welcomeKey = SwiftUI.Font.custom(monoFace, size: 20)
         static let keyLabel = pixelFont(9)
 
@@ -815,8 +811,8 @@ enum DS {
 
     // MARK: - Brand
 
-    /// The wordmark is drawn by `Wordmark` in Equipment.swift: "Sigma" in the Square shape,
-    /// "flow" in the Circle shape, one word, 28 px. The product is written SigmaFlow in
+    /// The wordmark is drawn by `Wordmark` in Equipment.swift: one word in the Square
+    /// shape, 28 px. The product is written SigmaFlow in
     /// prose. This string is kept only until the sidebar is rebuilt.
     static let wordmark = "Sigmaflow"
 }
