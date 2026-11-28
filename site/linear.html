@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SigmaFlow</title>
+<meta name="description" content="Hold a key and talk. SigmaFlow writes it wherever your cursor is, takes your meeting notes and writes your replies. Free, open source, and it runs on your Mac.">
+<meta name="theme-color" content="#08090A">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/readme/icon.png">
+<style>
+@font-face { font-family: "Pixel"; src: url("assets/fonts/GeistPixel-Square.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "PixelCircle"; src: url("assets/fonts/GeistPixel-Circle.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.otf") format("opentype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "GeistMono"; src: url("assets/fonts/GeistMono-Regular.otf") format("opentype"); font-display: swap; }
+
+/* ---------- tokens: one dark look, the way Linear does it ---------- */
+:root {
+  color-scheme: dark;
+  --sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --mono: "GeistMono", ui-monospace, Menlo, monospace;
+  --bg: #08090A; --bg-2: #0F1011; --panel: #0C0D0E; --raise: #141516; --raise-2: #1A1B1D;
+  --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.12); --line-3: rgba(255,255,255,.18);
+  --text: #F7F8F8; --text-2: #D0D6E0; --text-3: #8A8F98; --text-4: #62666D;
+  --ok: #32D74B;
+  --page: 1200px; --gutter: 24px;
+  --r: 8px; --r-lg: 12px; --r-xl: 16px;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+@media (max-width: 640px) { :root { --gutter: 16px; } }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; border-radius: 6px; }
+.wrap { width: 100%; max-width: calc(var(--page) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
+.icon { width: 16px; height: 16px; fill: currentColor; flex: none; }
+.icon.sm { width: 14px; height: 14px; }
+
+/* type */
+h1, h2, h3 { margin: 0; font-weight: 500; color: var(--text); }
+.h1 { font-size: clamp(44px, 6.4vw, 80px); line-height: 1.02; letter-spacing: -.035em; }
+.h2 { font-size: clamp(32px, 4.2vw, 56px); line-height: 1.06; letter-spacing: -.03em; }
+.h3 { font-size: 17px; line-height: 1.35; letter-spacing: -.01em; }
+.dim { color: var(--text-3); }
+.lede { font-size: clamp(17px, 1.5vw, 19px); line-height: 1.55; color: var(--text-3); margin: 0; letter-spacing: -.005em; }
+.lede b { color: var(--text-2); font-weight: 500; }
+.p { font-size: 15px; line-height: 1.55; color: var(--text-3); margin: 0; }
+.fig { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--text-4); text-transform: uppercase; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--r); font-size: 15px; font-weight: 500; white-space: nowrap; background: var(--raise); border: 1px solid var(--line-2); color: var(--text); transition: background .16s var(--ease), border-color .16s var(--ease); }
+.btn:hover { background: var(--raise-2); border-color: var(--line-3); }
+.btn.light { background: var(--text); color: #08090A; border-color: var(--text); }
+.btn.light:hover { background: #fff; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 13.5px; border-radius: 7px; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-3); }
+.btn.ghost:hover { color: var(--text); background: var(--raise); }
+.kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 5px; background: var(--raise-2); border: 1px solid var(--line-2); font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--text-2); line-height: 1; white-space: nowrap; }
+
+/* reveal */
+.reveal { opacity: 0; transform: translateY(16px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.reveal.seen { opacity: 1; transform: none; }
+
+/* ---------- nav ---------- */
+.nav { position: sticky; top: 0; z-index: 40; background: rgba(8,9,10,.72); -webkit-backdrop-filter: saturate(1.6) blur(20px); backdrop-filter: saturate(1.6) blur(20px); border-bottom: 1px solid transparent; transition: border-color .3s var(--ease); }
+.nav.scrolled { border-bottom-color: var(--line); }
+.nav .wrap { display: flex; align-items: center; height: 64px; gap: 6px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+.brand img { width: 22px; height: 22px; border-radius: 6px; }
+.links { display: flex; gap: 2px; margin-left: auto; }
+.links a { height: 32px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 7px; font-size: 13.5px; color: var(--text-3); transition: color .16s var(--ease); }
+.links a:hover { color: var(--text); }
+.nav .sep { width: 1px; height: 16px; background: var(--line-2); margin: 0 10px; }
+.nav .gh { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-3); border-radius: 7px; }
+.nav .gh:hover { color: var(--text); }
+@media (max-width: 860px) { .links a.opt { display: none; } }
+@media (max-width: 560px) { .links, .nav .sep { display: none; } .nav .gh { margin-left: auto; } }
+
+/* ---------- hero ---------- */
+.hero { padding-top: 120px; }
+.hero .h1 { max-width: 900px; }
+.hero-sub { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-top: 28px; }
+.hero-sub .lede { max-width: 560px; }
+.news { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.news .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 4px rgba(255,255,255,.08); }
+.news .dim { display: inline-flex; align-items: center; gap: 4px; }
+.news:hover .dim { color: var(--text-2); }
+.ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 36px; }
+.ctas .req { font-size: 13.5px; color: var(--text-4); margin-left: 6px; }
+@media (max-width: 860px) { .hero { padding-top: 72px; } .hero-sub { flex-direction: column; align-items: flex-start; gap: 20px; } .news { white-space: normal; } }
+
+.stage { margin-top: 72px; position: relative; }
+.stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.tab { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 7px; font-size: 13.5px; color: var(--text-3); transition: color .16s var(--ease), background .16s var(--ease); }
+.tab img { width: 16px; height: 16px; border-radius: 4px; }
+.tab:hover { color: var(--text-2); }
+.tab.on { background: var(--raise-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.try { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-3); }
+.try .hold { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 7px; background: var(--raise); border: 1px solid var(--line-2); border-bottom-width: 2px; color: var(--text-2); font-size: 13px; font-weight: 500; touch-action: none; user-select: none; -webkit-user-select: none; transition: background .1s, color .1s, transform .1s; }
+.try .hold.down { background: var(--text); color: #08090A; transform: translateY(1px); border-bottom-width: 1px; }
+.try .state { min-width: 0; color: var(--text-4); font-size: 13px; }
+/* the frame every app picture sits in */
+.screen { position: relative; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-xl); padding: 6px; box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 40px 100px rgba(0,0,0,.55); }
+.screen > .glass { border-radius: 11px; overflow: hidden; background: #000; }
+.screen > .glass > img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+.stage .screen { -webkit-mask-image: linear-gradient(#000 90%, rgba(0,0,0,.3)); mask-image: linear-gradient(#000 90%, rgba(0,0,0,.3)); }
+.stage::before { content: ""; position: absolute; left: 10%; right: 10%; top: 40px; height: 1px; background: rgba(255,255,255,.22); filter: blur(.4px); opacity: .6; pointer-events: none; }
+.sf .listen { color: #8F8F8F; }
+.sf-row .spin { animation: spin 1.4s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- app strip ---------- */
+.strip { padding: 96px 0 0; text-align: center; }
+.strip p { margin: 0; font-size: 15px; color: var(--text-3); }
+.strip p b { color: var(--text-2); font-weight: 500; }
+.logos { display: flex; justify-content: center; flex-wrap: wrap; gap: 28px 40px; margin-top: 32px; }
+.logos span { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--text-3); letter-spacing: -.01em; transition: color .2s var(--ease); }
+.logos img { width: 24px; height: 24px; border-radius: 6px; filter: grayscale(1) contrast(1.1); opacity: .7; transition: filter .2s var(--ease), opacity .2s var(--ease); }
+.logos span:hover { color: var(--text); }
+.logos span:hover img { filter: none; opacity: 1; }
+
+/* ---------- sections ---------- */
+.sec { padding-top: 200px; }
+.sec-head { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: end; }
+.sec-head .lede { max-width: 480px; }
+.sec-head .more { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; font-size: 14px; color: var(--text-3); }
+.sec-head .more span { font-family: var(--mono); font-size: 12px; color: var(--text-4); }
+.sec-head .more:hover { color: var(--text); }
+.center-head { text-align: center; max-width: 760px; margin: 0 auto; }
+.center-head .lede { margin: 22px auto 0; max-width: 600px; }
+@media (max-width: 860px) { .sec { padding-top: 128px; } .sec-head { grid-template-columns: 1fr; gap: 20px; } }
+
+/* hairline grid of figure cards */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 64px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--line); gap: 1px; }
+.cell { background: var(--bg); padding: 22px 24px 26px; display: flex; flex-direction: column; min-height: 330px; min-width: 0; }
+.cell .art { flex: 1; display: flex; align-items: center; justify-content: center; padding: 22px 0; min-height: 170px; }
+.cell .h3 { margin-top: 4px; }
+.cell .p { margin-top: 6px; font-size: 14.5px; }
+@media (max-width: 960px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+
+/* art inside the cells, drawn in the page's own thin-line way */
+.mini-hud { width: 100%; max-width: 300px; padding: 12px 14px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line-2); font-family: "Pixel", var(--mono); color: #EDEDED; }
+.mini-hud .r { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .05em; }
+.mini-hud .r i { width: 6px; height: 6px; border-radius: 50%; background: #EDEDED; }
+.mini-hud .r em { font-style: normal; color: #8F8F8F; }
+.mini-hud .m { display: flex; gap: 2px; } .mini-hud .m b { width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.18); } .mini-hud .m b.l { background: var(--ok); }
+.mini-hud .t { margin-top: 8px; font-size: 13px; line-height: 1.45; min-height: 2.9em; }
+.keycap { display: inline-flex; flex-direction: column; justify-content: space-between; width: 92px; height: 62px; padding: 8px 10px; border-radius: 8px; background: linear-gradient(#1c1d1f, #141516); border: 1px solid var(--line-2); box-shadow: 0 2px 0 rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); font-size: 11px; color: var(--text-3); transition: transform .12s var(--ease), background .12s; }
+.keycap b { font-weight: 400; font-size: 15px; color: var(--text-2); }
+.keycap.down { transform: translateY(2px); box-shadow: 0 0 0 rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.04); background: #232427; }
+.art-stack { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+
+.said, .wrote { width: 100%; max-width: 320px; font-size: 14px; line-height: 1.5; }
+.said { color: var(--text-4); font-family: var(--mono); font-size: 12.5px; }
+.said .filler { color: var(--text-3); transition: opacity .4s var(--ease), text-decoration-color .4s; text-decoration: line-through; text-decoration-color: transparent; }
+.said .filler.gone { opacity: .35; text-decoration-color: currentColor; }
+.wrote { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); color: var(--text); min-height: 4.5em; }
+.w { opacity: 0; filter: blur(3px); transition: opacity .34s var(--ease), filter .34s var(--ease); }
+.w.in { opacity: 1; filter: none; }
+
+.langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 300px; }
+.langs span { height: 28px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; color: var(--text-3); transition: color .3s, border-color .3s, background .3s; }
+.langs span.on { color: var(--text); border-color: var(--line-3); background: var(--raise); }
+
+.snip { width: 100%; max-width: 300px; display: grid; gap: 10px; }
+.snip .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 13.5px; }
+.snip .row em { font-style: normal; color: var(--text-3); font-family: var(--mono); font-size: 12px; }
+.snip .row .icon { color: var(--text-4); }
+
+.style-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 300px; }
+.style-keys div { padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); transition: border-color .3s, background .3s; }
+.style-keys div.on { border-color: var(--line-3); background: var(--raise); }
+.style-keys .kbd { height: 20px; font-size: 11px; }
+.style-keys p { margin: 10px 0 0; font-size: 12.5px; color: var(--text-3); line-height: 1.35; }
+.style-keys div.on p { color: var(--text-2); }
+
+.bars { width: 100%; max-width: 300px; display: grid; gap: 16px; }
+.bars .lab { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-3); }
+.bars .lab b { color: var(--text); font-weight: 500; }
+.bars .track { margin-top: 8px; height: 6px; border-radius: 999px; background: var(--raise-2); overflow: hidden; }
+.bars .fill { height: 100%; border-radius: inherit; background: var(--text); width: 0; transition: width 1.4s var(--ease); }
+.bars .fill.slow { background: var(--text-4); }
+
+/* ---------- panel: a list on the left, the app on the right ---------- */
+.panel { margin-top: 64px; border: 1px solid var(--line); border-radius: var(--r-lg); background: linear-gradient(var(--panel), var(--bg)); padding: 20px; display: grid; grid-template-columns: 290px 1fr; gap: 28px; align-items: center; }
+.panel > .fig { grid-column: 1 / -1; }
+.picks { display: grid; gap: 4px; align-self: center; }
+.pick { text-align: left; padding: 14px 16px; border-radius: 8px; border: 1px solid transparent; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.pick .t { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
+.pick .d { font-family: var(--mono); font-size: 11.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--text-4); margin-top: 6px; line-height: 1.55; }
+.pick:hover .t { color: var(--text-2); }
+.pick.on { background: var(--raise); border-color: var(--line); }
+.pick.on .t { color: var(--text); }
+.pick.on .d { color: var(--text-3); }
+.pick .bar { display: block; height: 1px; margin-top: 12px; background: var(--line); overflow: hidden; }
+.pick .bar i { display: block; height: 100%; background: var(--text-3); transform: scaleX(0); transform-origin: left; }
+.pick.on .bar i.run { transition: transform linear; transform: scaleX(1); }
+.views { min-width: 0; }
+.views > .screen { display: none; }
+.views > .screen.on { display: block; }
+@media (max-width: 960px) { .panel { grid-template-columns: 1fr; } .picks { grid-template-columns: repeat(3, 1fr); } .pick .d { display: none; } }
+@media (max-width: 620px) { .picks { grid-template-columns: 1fr; } .pick .d { display: block; } .pick .bar { display: none; } }
+
+/* two big figure cards */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--line); }
+.pair > div { background: var(--bg); padding: 22px 24px 28px; min-width: 0; }
+.pair .screen { margin: 22px 0 26px; box-shadow: none; }
+@media (max-width: 860px) { .pair { grid-template-columns: 1fr; } }
+
+/* ---------- keyboard and on-your-Mac cards ---------- */
+.cards { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-top: 64px; }
+.card { border: 1px solid var(--line); border-radius: var(--r-xl); background: linear-gradient(var(--panel), var(--bg)); padding: 28px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.card .foot { margin-top: auto; padding-top: 28px; text-align: center; }
+.card .foot .p { max-width: 420px; margin: 8px auto 0; }
+@media (max-width: 960px) { .cards { grid-template-columns: 1fr; } }
+
+.kb { display: grid; gap: 5px; width: 100%; max-width: 640px; margin: 8px auto 0; padding: 12px; border-radius: 12px; background: #0B0C0D; border: 1px solid var(--line); }
+.kb-row { display: flex; gap: 5px; }
+.kb-k { flex: 1 1 0; min-width: 0; height: 36px; border-radius: 5px; background: #151618; border: 1px solid rgba(255,255,255,.06); box-shadow: inset 0 -1px 0 rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 6px 4px; font-size: 9.5px; color: var(--text-4); white-space: nowrap; overflow: hidden; transition: background .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease), box-shadow .18s; }
+.kb-k.c { justify-content: center; align-items: center; padding: 0; font-size: 11px; }
+.kb-k.lit { background: #2A2B2E; color: var(--text); border-color: var(--line-3); box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 0 18px rgba(255,255,255,.08); }
+.kb-row.arrows .kb-k { flex: 0 0 auto; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 20px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px 0 6px; border-radius: 8px; border: 1px solid transparent; font-size: 13px; color: var(--text-4); transition: color .2s, background .2s, border-color .2s; }
+.chip .kbd { height: 20px; font-size: 11px; background: transparent; color: inherit; border-color: var(--line-2); }
+.chip:hover { color: var(--text-3); }
+.chip.on { color: var(--text); background: var(--raise); border-color: var(--line); }
+.chip.on .kbd { color: var(--text-2); }
+@media (max-width: 620px) { .kb-k { height: 26px; font-size: 0; } .kb-k.c { font-size: 9px; } .kb { gap: 3px; padding: 8px; } .kb-row { gap: 3px; } }
+
+.local { display: grid; gap: 0; margin: 8px 0 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.local div { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 12px; padding: 11px 14px; font-size: 13.5px; color: var(--text-2); border-top: 1px solid var(--line); background: var(--bg); }
+.local div:first-child { border-top: 0; }
+.local .icon { color: var(--text-4); }
+.local em { font-style: normal; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.local em i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px rgba(50,215,75,.6); }
+
+/* ---------- files ---------- */
+.files { margin-top: 64px; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--line); gap: 1px; }
+.files > div { background: var(--bg); min-width: 0; }
+.files .bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text-3); }
+.files pre { margin: 0; padding: 20px 18px 24px; font-family: var(--mono); font-size: 12.5px; line-height: 1.9; color: var(--text-4); overflow-x: auto; }
+.files pre b { color: var(--text-2); font-weight: 400; }
+.files .ln { display: block; opacity: 0; transform: translateX(-4px); transition: opacity .4s var(--ease), transform .4s var(--ease); }
+.files.seen .ln { opacity: 1; transform: none; }
+.files .note { padding: 0 18px 22px; }
+@media (max-width: 860px) { .files { grid-template-columns: 1fr; } }
+
+/* ---------- numbers ---------- */
+.numbers { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 16px; margin-top: 200px; align-items: stretch; }
+.num { padding: 8px 0; }
+.num .v { font-size: clamp(48px, 5.4vw, 72px); font-weight: 500; letter-spacing: -.04em; line-height: 1; }
+.num .l { margin-top: 14px; font-size: 14.5px; color: var(--text-3); max-width: 220px; }
+.open { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); padding: 28px; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+.open .q { font-size: 20px; line-height: 1.4; letter-spacing: -.015em; color: var(--text); margin: 0; }
+.open .q span { color: var(--text-3); }
+.open .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.open .row .who { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-3); }
+@media (max-width: 860px) { .numbers { grid-template-columns: 1fr 1fr; margin-top: 128px; } .open { grid-column: 1 / -1; } }
+
+/* ---------- faq ---------- */
+.faq { display: grid; grid-template-columns: 1fr 1.5fr; gap: 64px; }
+.qa { border-top: 1px solid var(--line); }
+.qa:last-child { border-bottom: 1px solid var(--line); }
+.qa button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 2px; text-align: left; font-size: 16px; font-weight: 500; color: var(--text-2); transition: color .16s; }
+.qa button:hover { color: var(--text); }
+.qa .icon { color: var(--text-4); transition: transform .3s var(--ease); }
+.qa.open .icon { transform: rotate(45deg); }
+.qa .a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--ease); }
+.qa.open .a { grid-template-rows: 1fr; }
+.qa .a > div { overflow: hidden; }
+.qa .a p { margin: 0; padding: 0 2px 22px; font-size: 15px; color: var(--text-3); max-width: 600px; }
+@media (max-width: 860px) { .faq { grid-template-columns: 1fr; gap: 28px; } }
+
+/* ---------- close, footer ---------- */
+.close { padding: 220px 0 180px; text-align: center; }
+.close .h2 { max-width: 820px; margin: 0 auto; }
+.close .ctas { justify-content: center; }
+.close .req { display: block; margin-top: 18px; font-size: 13.5px; color: var(--text-4); }
+footer { border-top: 1px solid var(--line); padding: 56px 0 40px; }
+.cols { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 32px; }
+.cols h5 { margin: 0 0 14px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.cols a { display: block; font-size: 13.5px; color: var(--text-3); padding: 4px 0; }
+.cols a:hover { color: var(--text); }
+.cols .brand { display: inline-flex; padding: 0; color: var(--text); font-size: 15px; }
+.base { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 56px; font-size: 12.5px; color: var(--text-4); }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr 1fr; } .cols > div:first-child { grid-column: 1 / -1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal, .files .ln { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .w { opacity: 1; filter: none; transition: none; }
+  .sf-row .spin { animation: none; }
+}
+</style>
+<link rel="stylesheet" href="scenes.css">
+</head>
+<body id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-add" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <polygon points="17,15 17,8 15,8 15,15 8,15 8,17 15,17 15,24 17,24 17,17 24,17 24,15 "/></symbol><symbol id="i-apps" viewBox="0 0 32 32"><path d="M8,4V8H4V4Zm2-2H2v8h8Zm8,2V8H14V4Zm2-2H12v8h8Zm8,2V8H24V4Zm2-2H22v8h8ZM8,14v4H4V14Zm2-2H2v8h8Zm8,2v4H14V14Zm2-2H12v8h8Zm8,2v4H24V14Zm2-2H22v8h8ZM8,24v4H4V24Zm2-2H2v8h8Zm8,2v4H14V24Zm2-2H12v8h8Zm8,2v4H24V24Zm2-2H22v8h8Z"/></symbol><symbol id="i-archive" viewBox="0 0 32 32"><rect x="14" y="19" width="4" height="2"/><path d="M6,2V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V2ZM24,28H8V16H24Zm0-14H8V10H24ZM8,8V4H24V8Z"/></symbol><symbol id="i-arrow--left" viewBox="0 0 32 32"><path d="M14 26 15.41 24.59 7.83 17 28 17 28 15 7.83 15 15.41 7.41 14 6 4 16 14 26z"/></symbol><symbol id="i-arrow--right" viewBox="0 0 32 32"><path d="M18 6 16.57 7.393 24.15 15 4 15 4 17 24.15 17 16.57 24.573 18 26 28 16 18 6z"/></symbol><symbol id="i-arrow--up-right" viewBox="0 0 32 32"><polygon points="10 6 10 8 22.59 8 6 24.59 7.41 26 24 9.41 24 22 26 22 26 6 10 6"/></symbol><symbol id="i-arrow--up" viewBox="0 0 32 32"><polygon points="16 4 6 14 7.41 15.41 15 7.83 15 28 17 28 17 7.83 24.59 15.41 26 14 16 4"/></symbol><symbol id="i-at" viewBox="0 0 32 32"><path d="M16,3A12.92,12.92,0,0,0,3,16v1A13,13,0,0,0,16,30h7V28H16A11,11,0,0,1,5,17V16A10.94,10.94,0,0,1,16,5,10.64,10.64,0,0,1,27,16c0,3.59-1.4,5-3.66,5C21.76,21,21,19.71,21,18V10H19v1.94A3.84,3.84,0,0,0,15.5,10,5.48,5.48,0,0,0,10,15.44v2.12A5.48,5.48,0,0,0,15.5,23a4.28,4.28,0,0,0,4-2.46A4.35,4.35,0,0,0,23.41,23C26.48,23,29,21,29,16A12.72,12.72,0,0,0,16,3Zm3,14.56a3.5,3.5,0,0,1-7,0V15.44a3.5,3.5,0,0,1,7,0Z"/></symbol><symbol id="i-attachment" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <path d="M28.1,18.9L13.1,3.9c-2.5-2.6-6.6-2.6-9.2-0.1S1.3,10.5,3.9,13c0,0,0.1,0.1,0.1,0.1L6.8,16l1.4-1.4l-2.9-2.9 C3.6,10,3.6,7.1,5.3,5.4s4.6-1.8,6.3-0.1c0,0,0,0,0.1,0.1l14.9,14.9c1.8,1.7,1.8,4.6,0.1,6.3c-1.7,1.8-4.6,1.8-6.3,0.1 c0,0,0,0-0.1-0.1l-7.4-7.4c-1-1-0.9-2.6,0-3.5c1-0.9,2.5-0.9,3.5,0l4.1,4.1l1.4-1.4c0,0-4.2-4.2-4.2-4.2c-1.8-1.7-4.6-1.6-6.3,0.2 c-1.6,1.7-1.6,4.4,0,6.2l7.5,7.5c2.5,2.6,6.6,2.6,9.2,0.1S30.7,21.5,28.1,18.9C28.1,19,28.1,18.9,28.1,18.9L28.1,18.9z"/></symbol><symbol id="i-bookmark" viewBox="0 0 32 32"><path d="M24,4V26.75l-7.1-3.59-.9-.45-.9.45L8,26.75V4H24m0-2H8A2,2,0,0,0,6,4V30L16,25,26,30V4A2,2,0,0,0,24,2Z"/></symbol><symbol id="i-branch" viewBox="0 0 32 32"><path d="m20,6c0,1.8587,1.2795,3.4109,3,3.858v4.142c0,1.6543-1.3457,3-3,3h-8c-1.1299,0-2.1617.391-3,1.0256v-8.1676c1.7203-.4471,3-1.9993,3-3.858,0-2.2061-1.7944-4-4-4s-4,1.7939-4,4c0,1.8587,1.2797,3.4108,3,3.858v12.142s0,.142,0,.142c-1.7203.4473-3,1.9997-3,3.858,0,2.2056,1.7944,4,4,4s4-1.7944,4-4c0-1.8583-1.2797-3.4107-3-3.858v-.142c0-1.6543,1.3457-3,3-3h8c2.7568,0,5-2.2432,5-5v-4.142c1.7205-.4471,3-1.9993,3-3.858,0-2.2061-1.7939-4-4-4s-4,1.7939-4,4Zm-14,0c0-1.1025.897-2,2-2s2,.8975,2,2c0,1.1025-.897,2-2,2s-2-.8975-2-2Zm4,20c0,1.103-.897,2-2,2s-2-.897-2-2,.897-2,2-2,2,.897,2,2ZM26,6c0,1.1025-.8975,2-2,2s-2-.8975-2-2c0-1.1025.8975-2,2-2s2,.8975,2,2Z"/></symbol><symbol id="i-camera" viewBox="0 0 32 32"><path d="M29,26H3a1,1,0,0,1-1-1V8A1,1,0,0,1,3,7H9.46l1.71-2.55A1,1,0,0,1,12,4h8a1,1,0,0,1,.83.45L22.54,7H29a1,1,0,0,1,1,1V25A1,1,0,0,1,29,26ZM4,24H28V9H22a1,1,0,0,1-.83-.45L19.46,6H12.54L10.83,8.55A1,1,0,0,1,10,9H4Z"/><path d="M16,22a6,6,0,1,1,6-6A6,6,0,0,1,16,22Zm0-10a4,4,0,1,0,4,4A4,4,0,0,0,16,12Z"/></symbol><symbol id="i-caret--down" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <polygon points="24,12 16,22 8,12 "/></symbol><symbol id="i-chat" viewBox="0 0 32 32"><path d="M17.74,30,16,29l4-7h6a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2H6A2,2,0,0,0,4,8V20a2,2,0,0,0,2,2h9v2H6a4,4,0,0,1-4-4V8A4,4,0,0,1,6,4H26a4,4,0,0,1,4,4V20a4,4,0,0,1-4,4H21.16Z" transform="translate(0 0)"/><rect x="8" y="10" width="16" height="2"/><rect x="8" y="16" width="10" height="2"/></symbol><symbol id="i-checkmark" viewBox="0 0 32 32"><path d="M13 24 4 15 5.414 13.586 13 21.171 26.586 7.586 28 9 13 24z"/></symbol><symbol id="i-chevron--down" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <polygon points="16,22 6,12 7.4,10.6 16,19.2 24.6,10.6 26,12 "/></symbol><symbol id="i-chevron--left" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <polygon points="10,16 20,6 21.4,7.4 12.8,16 21.4,24.6 20,26 "/></symbol><symbol id="i-chevron--right" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <polygon points="22,16 12,26 10.6,24.6 19.2,16 10.6,7.4 12,6 "/></symbol><symbol id="i-circle-dash" viewBox="0 0 32 32"><path d="M7.7,4.7a14.7,14.7,0,0,0-3,3.1L6.3,9A13.26,13.26,0,0,1,8.9,6.3Z"/><path d="M4.6,12.3l-1.9-.6A12.51,12.51,0,0,0,2,16H4A11.48,11.48,0,0,1,4.6,12.3Z"/><path d="M2.7,20.4a14.4,14.4,0,0,0,2,3.9l1.6-1.2a12.89,12.89,0,0,1-1.7-3.3Z"/><path d="M7.8,27.3a14.4,14.4,0,0,0,3.9,2l.6-1.9A12.89,12.89,0,0,1,9,25.7Z"/><path d="M11.7,2.7l.6,1.9A11.48,11.48,0,0,1,16,4V2A12.51,12.51,0,0,0,11.7,2.7Z"/><path d="M24.2,27.3a15.18,15.18,0,0,0,3.1-3.1L25.7,23A11.53,11.53,0,0,1,23,25.7Z"/><path d="M27.4,19.7l1.9.6A15.47,15.47,0,0,0,30,16H28A11.48,11.48,0,0,1,27.4,19.7Z"/><path d="M29.2,11.6a14.4,14.4,0,0,0-2-3.9L25.6,8.9a12.89,12.89,0,0,1,1.7,3.3Z"/><path d="M24.1,4.6a14.4,14.4,0,0,0-3.9-2l-.6,1.9a12.89,12.89,0,0,1,3.3,1.7Z"/><path d="M20.3,29.3l-.6-1.9A11.48,11.48,0,0,1,16,28v2A21.42,21.42,0,0,0,20.3,29.3Z"/></symbol><symbol id="i-closed-caption" viewBox="0 0 32 32"><path d="M15,21H10a2,2,0,0,1-2-2V13a2,2,0,0,1,2-2h5v2H10v6h5Z"/><path d="M25,21H20a2,2,0,0,1-2-2V13a2,2,0,0,1,2-2h5v2H20v6h5Z"/><path d="M28,26H4a2,2,0,0,1-2-2V8A2,2,0,0,1,4,6H28a2,2,0,0,1,2,2V24A2,2,0,0,1,28,26ZM4,8V24H28V8Z"/></symbol><symbol id="i-code" viewBox="0 0 32 32"><path d="M31 16L24 23 22.59 21.59 28.17 16 22.59 10.41 24 9 31 16zM1 16L8 9 9.41 10.41 3.83 16 9.41 21.59 8 23 1 16z"/><path d="M5.91 15H26.080000000000002V17H5.91z" transform="rotate(-75 15.996 16)"/></symbol><symbol id="i-copy" viewBox="0 0 32 32"><path d="M28,10V28H10V10H28m0-2H10a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2Z"/><path d="M4,18H2V4A2,2,0,0,1,4,2H18V4H4Z"/></symbol><symbol id="i-debug" viewBox="0 0 32 32"><path d="M29.83,20l.34-2L25,17.15V13c0-.08,0-.15,0-.23l5.06-1.36-.51-1.93-4.83,1.29A9,9,0,0,0,20,5V2H18V4.23a8.81,8.81,0,0,0-4,0V2H12V5a9,9,0,0,0-4.71,5.82L2.46,9.48,2,11.41,7,12.77c0,.08,0,.15,0,.23v4.15L1.84,18l.32,2L7,19.18a8.9,8.9,0,0,0,.82,3.57L3.29,27.29l1.42,1.42,4.19-4.2a9,9,0,0,0,14.2,0l4.19,4.2,1.42-1.42-4.54-4.54A8.9,8.9,0,0,0,25,19.18ZM15,25.92A7,7,0,0,1,9,19V13h6ZM9.29,11a7,7,0,0,1,13.42,0ZM23,19a7,7,0,0,1-6,6.92V13h6Z"/></symbol><symbol id="i-document" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <path d="M25.7,9.3l-7-7C18.5,2.1,18.3,2,18,2H8C6.9,2,6,2.9,6,4v24c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V10C26,9.7,25.9,9.5,25.7,9.3 z M18,4.4l5.6,5.6H18V4.4z M24,28H8V4h8v6c0,1.1,0.9,2,2,2h6V28z"/> <rect x="10" y="22" width="12" height="2"/> <rect x="10" y="16" width="12" height="2"/></symbol><symbol id="i-download" viewBox="0 0 32 32"><path d="M26,24v4H6V24H4v4H4a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2h0V24Z"/><path d="M26 14 24.59 12.59 17 20.17 17 2 15 2 15 20.17 7.41 12.59 6 14 16 24 26 14z"/></symbol><symbol id="i-edit" viewBox="0 0 32 32"><path d="M2 26H30V28H2z"/><path d="M25.4,9c0.8-0.8,0.8-2,0-2.8c0,0,0,0,0,0l-3.6-3.6c-0.8-0.8-2-0.8-2.8,0c0,0,0,0,0,0l-15,15V24h6.4L25.4,9z M20.4,4L24,7.6 l-3,3L17.4,7L20.4,4z M6,22v-3.6l10-10l3.6,3.6l-10,10H6z"/></symbol><symbol id="i-email" viewBox="0 0 32 32"><path d="M28,6H4A2,2,0,0,0,2,8V24a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V8A2,2,0,0,0,28,6ZM25.8,8,16,14.78,6.2,8ZM4,24V8.91l11.43,7.91a1,1,0,0,0,1.14,0L28,8.91V24Z" transform="translate(0)"/></symbol><symbol id="i-face--satisfied" viewBox="0 0 32 32"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm0,26A12,12,0,1,1,28,16,12,12,0,0,1,16,28Z"/><path d="M11.5,11A2.5,2.5,0,1,0,14,13.5,2.48,2.48,0,0,0,11.5,11Z"/><path d="M20.5,11A2.5,2.5,0,1,0,23,13.5,2.48,2.48,0,0,0,20.5,11Z"/><path d="M16,24a8,8,0,0,0,6.85-3.89l-1.71-1a6,6,0,0,1-10.28,0l-1.71,1A8,8,0,0,0,16,24Z"/></symbol><symbol id="i-folder" viewBox="0 0 32 32"><path d="M11.17,6l3.42,3.41.58.59H28V26H4V6h7.17m0-2H4A2,2,0,0,0,2,6V26a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2H16L12.59,4.59A2,2,0,0,0,11.17,4Z"/></symbol><symbol id="i-hashtag" viewBox="0 0 32 32"><path d="M28,12V10H22V4H20v6H12V4H10v6H4v2h6v8H4v2h6v6h2V22h8v6h2V22h6V20H22V12Zm-8,8H12V12h8Z"/></symbol><symbol id="i-headphones" viewBox="0 0 32 32"><path d="M25,16V15A9,9,0,0,0,7,15v1A5,5,0,0,0,7,26H9V15a7,7,0,0,1,14,0V26h2a5,5,0,0,0,0-10ZM4,21a3,3,0,0,1,3-3v6A3,3,0,0,1,4,21Zm21,3V18a3,3,0,0,1,0,6Z" transform="translate(0)"/></symbol><symbol id="i-help" viewBox="0 0 32 32"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm0,26A12,12,0,1,1,28,16,12,12,0,0,1,16,28Z"/><circle cx="16" cy="23.5" r="1.5"/><path d="M17,8H15.5A4.49,4.49,0,0,0,11,12.5V13h2v-.5A2.5,2.5,0,0,1,15.5,10H17a2.5,2.5,0,0,1,0,5H15v4.5h2V17a4.5,4.5,0,0,0,0-9Z"/></symbol><symbol id="i-home" viewBox="0 0 32 32"><path d="M16.6123,2.2138a1.01,1.01,0,0,0-1.2427,0L1,13.4194l1.2427,1.5717L4,13.6209V26a2.0041,2.0041,0,0,0,2,2H26a2.0037,2.0037,0,0,0,2-2V13.63L29.7573,15,31,13.4282ZM18,26H14V18h4Zm2,0V18a2.0023,2.0023,0,0,0-2-2H14a2.002,2.002,0,0,0-2,2v8H6V12.0615l10-7.79,10,7.8005V26Z" transform="translate(0 0)"/></symbol><symbol id="i-image" viewBox="0 0 32 32"><path d="M19,14a3,3,0,1,0-3-3A3,3,0,0,0,19,14Zm0-4a1,1,0,1,1-1,1A1,1,0,0,1,19,10Z"/><path d="M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,22H6V20l5-5,5.59,5.59a2,2,0,0,0,2.82,0L21,19l5,5Zm0-4.83-3.59-3.59a2,2,0,0,0-2.82,0L18,19.17l-5.59-5.59a2,2,0,0,0-2.82,0L6,17.17V6H26Z"/></symbol><symbol id="i-information" viewBox="0 0 32 32"><path d="M17 22 17 14 13 14 13 16 15 16 15 22 12 22 12 24 20 24 20 22 17 22z"/><path d="M16,8a1.5,1.5,0,1,0,1.5,1.5A1.5,1.5,0,0,0,16,8Z"/><path d="M16,30A14,14,0,1,1,30,16,14,14,0,0,1,16,30ZM16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4Z"/></symbol><symbol id="i-keyboard" viewBox="0 0 32 32"><path d="M28,26H4a2,2,0,0,1-2-2V10A2,2,0,0,1,4,8H28a2,2,0,0,1,2,2V24A2,2,0,0,1,28,26ZM4,10V24H28V10Z"/><path d="M10 20H21V22H10zM6 12H8V14H6zM10 12H12V14H10zM14 12H16V14H14zM18 12H20V14H18zM6 20H8V22H6zM6 16H8V18H6zM10 16H12V18H10zM14 16H16V18H14zM22 12H26V14H22zM22 16H26V18H22zM18 16H20V18H18zM23 20H26V22H23z"/></symbol><symbol id="i-laptop" viewBox="0 0 32 32"><path d="M26,24H6a2.0023,2.0023,0,0,1-2-2V8A2.002,2.002,0,0,1,6,6H26a2.0023,2.0023,0,0,1,2,2V22A2.0027,2.0027,0,0,1,26,24ZM6,8V22H26V8Z" transform="translate(0 .005)"/><path d="M2 26.005H30V28.005H2z"/></symbol><symbol id="i-link" viewBox="0 0 32 32"><path d="M29.25,6.76a6,6,0,0,0-8.5,0l1.42,1.42a4,4,0,1,1,5.67,5.67l-8,8a4,4,0,1,1-5.67-5.66l1.41-1.42-1.41-1.42-1.42,1.42a6,6,0,0,0,0,8.5A6,6,0,0,0,17,25a6,6,0,0,0,4.27-1.76l8-8A6,6,0,0,0,29.25,6.76Z"/><path d="M4.19,24.82a4,4,0,0,1,0-5.67l8-8a4,4,0,0,1,5.67,0A3.94,3.94,0,0,1,19,14a4,4,0,0,1-1.17,2.85L15.71,19l1.42,1.42,2.12-2.12a6,6,0,0,0-8.51-8.51l-8,8a6,6,0,0,0,0,8.51A6,6,0,0,0,7,28a6.07,6.07,0,0,0,4.28-1.76L9.86,24.82A4,4,0,0,1,4.19,24.82Z"/></symbol><symbol id="i-list--bulleted" viewBox="0 0 32 32"><circle cx="7" cy="9" r="3"/><circle cx="7" cy="23" r="3"/><rect x="16" y="22" width="14" height="2"/><rect x="16" y="8" width="14" height="2"/></symbol><symbol id="i-locked" viewBox="0 0 32 32"><path d="M24,14H22V8A6,6,0,0,0,10,8v6H8a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V16A2,2,0,0,0,24,14ZM12,8a4,4,0,0,1,8,0v6H12ZM24,28H8V16H24Z"/></symbol><symbol id="i-logo--github" viewBox="0 0 32 32"><path fill-rule="evenodd" d="M16,2a14,14,0,0,0-4.43,27.28c.7.13,1-.3,1-.67s0-1.21,0-2.38c-3.89.84-4.71-1.88-4.71-1.88A3.71,3.71,0,0,0,6.24,22.3c-1.27-.86.1-.85.1-.85A2.94,2.94,0,0,1,8.48,22.9a3,3,0,0,0,4.08,1.16,2.93,2.93,0,0,1,.88-1.87c-3.1-.36-6.37-1.56-6.37-6.92a5.4,5.4,0,0,1,1.44-3.76,5,5,0,0,1,.14-3.7s1.17-.38,3.85,1.43a13.3,13.3,0,0,1,7,0c2.67-1.81,3.84-1.43,3.84-1.43a5,5,0,0,1,.14,3.7,5.4,5.4,0,0,1,1.44,3.76c0,5.38-3.27,6.56-6.39,6.91a3.33,3.33,0,0,1,.95,2.59c0,1.87,0,3.38,0,3.84s.25.81,1,.67A14,14,0,0,0,16,2Z"/></symbol><symbol id="i-magic-wand" viewBox="0 0 32 32"><path d="M29.4141,24,12,6.5859a2.0476,2.0476,0,0,0-2.8281,0l-2.586,2.586a2.0021,2.0021,0,0,0,0,2.8281L23.999,29.4141a2.0024,2.0024,0,0,0,2.8281,0l2.587-2.5865a1.9993,1.9993,0,0,0,0-2.8281ZM8,10.5859,10.5859,8l5,5-2.5866,2.5869-5-5ZM25.4131,28l-11-10.999L17,14.4141l11,11Z"/><path d="M2.586 14.586H5.414V17.414H2.586z" transform="rotate(-45 4 16)"/><path d="M14.586 2.586H17.414V5.414H14.586z" transform="rotate(-45 16 4)"/><path d="M2.586 2.586H5.414V5.414H2.586z" transform="rotate(-45 4 4)"/></symbol><symbol id="i-menu" viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="2"/><rect x="4" y="24" width="24" height="2"/><rect x="4" y="12" width="24" height="2"/><rect x="4" y="18" width="24" height="2"/></symbol><symbol id="i-microphone" viewBox="0 0 32 32"><path d="M23,14v3A7,7,0,0,1,9,17V14H7v3a9,9,0,0,0,8,8.94V28H11v2H21V28H17V25.94A9,9,0,0,0,25,17V14Z"/><path d="M16,22a5,5,0,0,0,5-5V7A5,5,0,0,0,11,7V17A5,5,0,0,0,16,22ZM13,7a3,3,0,0,1,6,0V17a3,3,0,0,1-6,0Z"/></symbol><symbol id="i-notebook" viewBox="0 0 32 32"><path d="M19 10H26V12H19zM19 15H26V17H19zM19 20H26V22H19z"/><path d="M28,5H4A2.002,2.002,0,0,0,2,7V25a2.0023,2.0023,0,0,0,2,2H28a2.0027,2.0027,0,0,0,2-2V7A2.0023,2.0023,0,0,0,28,5ZM4,7H15V25H4ZM17,25V7H28l.002,18Z"/></symbol><symbol id="i-notification" viewBox="0 0 32 32"><path d="M28.7071,19.293,26,16.5859V13a10.0136,10.0136,0,0,0-9-9.9492V1H15V3.0508A10.0136,10.0136,0,0,0,6,13v3.5859L3.2929,19.293A1,1,0,0,0,3,20v3a1,1,0,0,0,1,1h7v.7768a5.152,5.152,0,0,0,4.5,5.1987A5.0057,5.0057,0,0,0,21,25V24h7a1,1,0,0,0,1-1V20A1,1,0,0,0,28.7071,19.293ZM19,25a3,3,0,0,1-6,0V24h6Zm8-3H5V20.4141L7.707,17.707A1,1,0,0,0,8,17V13a8,8,0,0,1,16,0v4a1,1,0,0,0,.293.707L27,20.4141Z"/></symbol><symbol id="i-overflow-menu--horizontal" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <circle cx="8" cy="16" r="2"/> <circle cx="16" cy="16" r="2"/> <circle cx="24" cy="16" r="2"/></symbol><symbol id="i-overflow-menu--vertical" viewBox="0 0 32 32"><style type="text/css"> .st0{fill:none;} </style> <circle cx="16" cy="8" r="2"/> <circle cx="16" cy="16" r="2"/> <circle cx="16" cy="24" r="2"/></symbol><symbol id="i-paste" viewBox="0 0 32 32"><path d="M26,20H17.83l2.58-2.59L19,16l-5,5,5,5,1.41-1.41L17.83,22H26v8h2V22A2,2,0,0,0,26,20Z"/><path d="M23.71,9.29l-7-7A1,1,0,0,0,16,2H6A2,2,0,0,0,4,4V28a2,2,0,0,0,2,2h8V28H6V4h8v6a2,2,0,0,0,2,2h6v2h2V10A1,1,0,0,0,23.71,9.29ZM16,4.41,21.59,10H16Z"/></symbol><symbol id="i-pause" viewBox="0 0 32 32"><path d="M12,8V24H8V8h4m0-2H8A2,2,0,0,0,6,8V24a2,2,0,0,0,2,2h4a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2Z"/><path d="M24,8V24H20V8h4m0-2H20a2,2,0,0,0-2,2V24a2,2,0,0,0,2,2h4a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2Z"/></symbol><symbol id="i-pen" viewBox="0 0 32 32"><path d="M27.3069,6.1069,30,3.4141,28.5859,2,25.8931,4.6929,24.8,3.6a1.9328,1.9328,0,0,0-2.8,0L4,21.6V28h6.4l18-18a1.9329,1.9329,0,0,0,0-2.8ZM9.6,26H6V22.4L23.4,5,27,8.6Z"/> <rect x="8.1359" y="7.5001" width="10.7281" height="1.9998" transform="translate(-2.0563 12.0355) rotate(-45)"/></symbol><symbol id="i-phone--off" viewBox="0 0 32 32"><path d="M9.19,18.56A25.66,25.66,0,0,1,5,6.08V6A1,1,0,0,1,6,5h5.28l1.5,3.77L9.94,11.64l.06.48a13,13,0,0,0,1.46,4.17l1.46-1.46a9.34,9.34,0,0,1-.84-2.52l2.13-2.15A2,2,0,0,0,14.65,8L13.13,4.26A2,2,0,0,0,11.27,3H5.76A3,3,0,0,0,3,6.23,28,28,0,0,0,7.79,20Z"/><path d="M27.77,18.86,24,17.35a2,2,0,0,0-2.17.41l-2.17,2.15A9.17,9.17,0,0,1,15.45,18L30,3.41,28.59,2,2,28.59,3.41,30l7-7c3.38,3.18,8.28,5.62,15.39,6H26a3,3,0,0,0,3-3V20.72A2,2,0,0,0,27.77,18.86ZM27,26v.06a1,1,0,0,1-1.06.94c-6.51-.37-11-2.54-14.11-5.42L14,19.44A10.77,10.77,0,0,0,19.88,22l.48.06,2.87-2.85L27,20.72Z"/></symbol><symbol id="i-phone" viewBox="0 0 32 32"><path d="M26,29h-.17C6.18,27.87,3.39,11.29,3,6.23A3,3,0,0,1,5.76,3h5.51a2,2,0,0,1,1.86,1.26L14.65,8a2,2,0,0,1-.44,2.16l-2.13,2.15a9.37,9.37,0,0,0,7.58,7.6l2.17-2.15A2,2,0,0,1,24,17.35l3.77,1.51A2,2,0,0,1,29,20.72V26A3,3,0,0,1,26,29ZM6,5A1,1,0,0,0,5,6v.08C5.46,12,8.41,26,25.94,27A1,1,0,0,0,27,26.06V20.72l-3.77-1.51-2.87,2.85L19.88,22C11.18,20.91,10,12.21,10,12.12l-.06-.48,2.84-2.87L11.28,5Z"/></symbol><symbol id="i-play" viewBox="0 0 32 32"><path d="M7,28a1,1,0,0,1-1-1V5a1,1,0,0,1,1.4819-.8763l20,11a1,1,0,0,1,0,1.7525l-20,11A1.0005,1.0005,0,0,1,7,28ZM8,6.6909V25.3088L24.9248,16Z"/></symbol><symbol id="i-recording" viewBox="0 0 32 32"><path d="M16,4A12,12,0,1,1,4,16,12,12,0,0,1,16,4m0-2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Z"/><path d="M16,12a4,4,0,1,1-4,4,4,4,0,0,1,4-4m0-2a6,6,0,1,0,6,6,6,6,0,0,0-6-6Z"/></symbol><symbol id="i-renew" viewBox="0 0 32 32"><path d="M12,10H6.78A11,11,0,0,1,27,16h2A13,13,0,0,0,6,7.68V4H4v8h8Z"/><path d="M20,22h5.22A11,11,0,0,1,5,16H3a13,13,0,0,0,23,8.32V28h2V20H20Z"/></symbol><symbol id="i-reply" viewBox="0 0 32 32"><path d="M28.88,30a1,1,0,0,1-.88-.5A15.19,15.19,0,0,0,15,22v6a1,1,0,0,1-.62.92,1,1,0,0,1-1.09-.21l-12-12a1,1,0,0,1,0-1.42l12-12a1,1,0,0,1,1.09-.21A1,1,0,0,1,15,4v6.11a17.19,17.19,0,0,1,15,17,16.34,16.34,0,0,1-.13,2,1,1,0,0,1-.79.86ZM14.5,20A17.62,17.62,0,0,1,28,26,15.31,15.31,0,0,0,13.91,12,1,1,0,0,1,13,11V6.41L3.41,16,13,25.59V21a1,1,0,0,1,1-1h.54Z"/></symbol><symbol id="i-screen" viewBox="0 0 32 32"><path d="M28,4H4A2,2,0,0,0,2,6V22a2,2,0,0,0,2,2h8v4H8v2H24V28H20V24h8a2,2,0,0,0,2-2V6A2,2,0,0,0,28,4ZM18,28H14V24h4Zm10-6H4V6H28Z" transform="translate(0)"/></symbol><symbol id="i-search" viewBox="0 0 32 32"><path d="M29,27.5859l-7.5521-7.5521a11.0177,11.0177,0,1,0-1.4141,1.4141L27.5859,29ZM4,13a9,9,0,1,1,9,9A9.01,9.01,0,0,1,4,13Z"/></symbol><symbol id="i-send--filled" viewBox="0 0 32 32"><path d="M27.45,15.11l-22-11a1,1,0,0,0-1.08.12,1,1,0,0,0-.33,1L6.69,15H18v2H6.69L4,26.74A1,1,0,0,0,5,28a1,1,0,0,0,.45-.11l22-11a1,1,0,0,0,0-1.78Z"/></symbol><symbol id="i-send" viewBox="0 0 32 32"><path d="M27.45,15.11l-22-11a1,1,0,0,0-1.08.12,1,1,0,0,0-.33,1L7,16,4,26.74A1,1,0,0,0,5,28a1,1,0,0,0,.45-.11l22-11a1,1,0,0,0,0-1.78Zm-20.9,10L8.76,17H18V15H8.76L6.55,6.89,24.76,16Z"/></symbol><symbol id="i-settings" viewBox="0 0 32 32"><path d="M27,16.76c0-.25,0-.5,0-.76s0-.51,0-.77l1.92-1.68A2,2,0,0,0,29.3,11L26.94,7a2,2,0,0,0-1.73-1,2,2,0,0,0-.64.1l-2.43.82a11.35,11.35,0,0,0-1.31-.75l-.51-2.52a2,2,0,0,0-2-1.61H13.64a2,2,0,0,0-2,1.61l-.51,2.52a11.48,11.48,0,0,0-1.32.75L7.43,6.06A2,2,0,0,0,6.79,6,2,2,0,0,0,5.06,7L2.7,11a2,2,0,0,0,.41,2.51L5,15.24c0,.25,0,.5,0,.76s0,.51,0,.77L3.11,18.45A2,2,0,0,0,2.7,21L5.06,25a2,2,0,0,0,1.73,1,2,2,0,0,0,.64-.1l2.43-.82a11.35,11.35,0,0,0,1.31.75l.51,2.52a2,2,0,0,0,2,1.61h4.72a2,2,0,0,0,2-1.61l.51-2.52a11.48,11.48,0,0,0,1.32-.75l2.42.82a2,2,0,0,0,.64.1,2,2,0,0,0,1.73-1L29.3,21a2,2,0,0,0-.41-2.51ZM25.21,24l-3.43-1.16a8.86,8.86,0,0,1-2.71,1.57L18.36,28H13.64l-.71-3.55a9.36,9.36,0,0,1-2.7-1.57L6.79,24,4.43,20l2.72-2.4a8.9,8.9,0,0,1,0-3.13L4.43,12,6.79,8l3.43,1.16a8.86,8.86,0,0,1,2.71-1.57L13.64,4h4.72l.71,3.55a9.36,9.36,0,0,1,2.7,1.57L25.21,8,27.57,12l-2.72,2.4a8.9,8.9,0,0,1,0,3.13L27.57,20Z"/><path d="M16,22a6,6,0,1,1,6-6A5.94,5.94,0,0,1,16,22Zm0-10a3.91,3.91,0,0,0-4,4,3.91,3.91,0,0,0,4,4,3.91,3.91,0,0,0,4-4A3.91,3.91,0,0,0,16,12Z"/></symbol><symbol id="i-star" viewBox="0 0 32 32"><path d="M16,6.52l2.76,5.58.46,1,1,.15,6.16.89L22,18.44l-.75.73.18,1,1.05,6.13-5.51-2.89L16,23l-.93.49L9.56,26.34l1-6.13.18-1L10,18.44,5.58,14.09l6.16-.89,1-.15.46-1L16,6.52M16,2l-4.55,9.22L1.28,12.69l7.36,7.18L6.9,30,16,25.22,25.1,30,23.36,19.87l7.36-7.17L20.55,11.22Z"/></symbol><symbol id="i-stop" viewBox="0 0 32 32"><path d="M24,8V24H8V8H24m0-2H8A2,2,0,0,0,6,8V24a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2Z"/></symbol><symbol id="i-text--bold" viewBox="0 0 32 32"><path d="M18.25,25H9V7h8.5a5.25,5.25,0,0,1,4,8.65A5.25,5.25,0,0,1,18.25,25ZM12,22h6.23a2.25,2.25,0,1,0,0-4.5H12Zm0-7.5h5.5a2.25,2.25,0,1,0,0-4.5H12Z"/></symbol><symbol id="i-text--italic" viewBox="0 0 32 32"><polygon points="25 9 25 7 12 7 12 9 17.14 9 12.77 23 7 23 7 25 20 25 20 23 14.86 23 19.23 9 25 9"/></symbol><symbol id="i-text--strikethrough" viewBox="0 0 32 32"><path d="M28,15H17.9563c-.4522-.1237-.9037-.2324-1.3381-.3352-2.8077-.6641-4.396-1.1506-4.396-3.4231a2.8684,2.8684,0,0,1,.7866-2.145,4.7888,4.7888,0,0,1,3.0137-1.09c2.8291-.07,4.1347.8894,5.2011,2.35l1.6153-1.1792a7.4727,7.4727,0,0,0-6.83-3.1706,6.7726,6.7726,0,0,0-4.4,1.6611,4.8274,4.8274,0,0,0-1.3862,3.5735A4.3723,4.3723,0,0,0,11.9573,15H4v2H17.6519c1.9668.57,3.1432,1.3123,3.1733,3.3579a3.119,3.119,0,0,1-.8623,2.3931A5.8241,5.8241,0,0,1,16.2432,24a6.6344,6.6344,0,0,1-5.1451-2.6912L9.5649,22.593A8.5262,8.5262,0,0,0,16.2119,26c.0088-.0012.042,0,.1,0A7.67,7.67,0,0,0,21.36,24.1812a5.0779,5.0779,0,0,0,1.4648-3.8531A4.952,4.952,0,0,0,21.6753,17H28Z"/></symbol><symbol id="i-thumbs-up" viewBox="0 0 32 32"><path d="M26,12H20V6a3.0033,3.0033,0,0,0-3-3H14.8672a2.0094,2.0094,0,0,0-1.98,1.7173l-.8453,5.9165L8.4648,16H2V30H23a7.0078,7.0078,0,0,0,7-7V16A4.0045,4.0045,0,0,0,26,12ZM8,28H4V18H8Zm20-5a5.0057,5.0057,0,0,1-5,5H10V17.3027l3.9578-5.9365L14.8672,5H17a1.0008,1.0008,0,0,1,1,1v8h8a2.0025,2.0025,0,0,1,2,2Z" transform="translate(0 0)"/></symbol><symbol id="i-time" viewBox="0 0 32 32"><path d="M16,30A14,14,0,1,1,30,16,14,14,0,0,1,16,30ZM16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4Z"/><polygon points="20.59 22 15 16.41 15 7 17 7 17 15.58 22 20.59 20.59 22"/></symbol><symbol id="i-translate" viewBox="0 0 32 32"><path d="M27.85,29H30L24,14H21.65l-6,15H17.8l1.6-4h6.85ZM20.2,23l2.62-6.56L25.45,23Z"/><path d="M18,7V5H11V2H9V5H2V7H12.74a14.71,14.71,0,0,1-3.19,6.18A13.5,13.5,0,0,1,7.26,9H5.16a16.47,16.47,0,0,0,3,5.58A16.84,16.84,0,0,1,3,18l.75,1.86A18.47,18.47,0,0,0,9.53,16a16.92,16.92,0,0,0,5.76,3.84L16,18a14.48,14.48,0,0,1-5.12-3.37A17.64,17.64,0,0,0,14.8,7Z"/></symbol><symbol id="i-trash-can" viewBox="0 0 32 32"><path d="M12 12H14V24H12z"/><path d="M18 12H20V24H18z"/><path d="M4,6V8H6V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V8h2V6ZM8,28V8H24V28Z"/><path d="M12 2H20V4H12z"/></symbol><symbol id="i-upload" viewBox="0 0 32 32"><path d="M6,8V4H26V8h2V4h0a2,2,0,0,0-2-2H6A2,2,0,0,0,4,4H4V8Z"/><path d="M6 18 7.41 19.41 15 11.83 15 30 17 30 17 11.83 24.59 19.41 26 18 16 8 6 18z"/></symbol><symbol id="i-user--avatar" viewBox="0 0 32 32"><path d="M16,8a5,5,0,1,0,5,5A5,5,0,0,0,16,8Zm0,8a3,3,0,1,1,3-3A3.0034,3.0034,0,0,1,16,16Z"/> <path d="M16,2A14,14,0,1,0,30,16,14.0158,14.0158,0,0,0,16,2ZM10,26.3765V25a3.0033,3.0033,0,0,1,3-3h6a3.0033,3.0033,0,0,1,3,3v1.3765a11.8989,11.8989,0,0,1-12,0Zm13.9925-1.4507A5.0016,5.0016,0,0,0,19,20H13a5.0016,5.0016,0,0,0-4.9925,4.9258,12,12,0,1,1,15.985,0Z"/></symbol><symbol id="i-user--multiple" viewBox="0 0 32 32"><path d="M30,30H28V25a5.0057,5.0057,0,0,0-5-5V18a7.0078,7.0078,0,0,1,7,7Z"/> <path d="M22,30H20V25a5.0059,5.0059,0,0,0-5-5H9a5.0059,5.0059,0,0,0-5,5v5H2V25a7.0082,7.0082,0,0,1,7-7h6a7.0082,7.0082,0,0,1,7,7Z"/> <path d="M20,2V4a5,5,0,0,1,0,10v2A7,7,0,0,0,20,2Z"/> <path d="M12,4A5,5,0,1,1,7,9a5,5,0,0,1,5-5m0-2a7,7,0,1,0,7,7A7,7,0,0,0,12,2Z"/></symbol><symbol id="i-user--speaker" viewBox="0 0 32 32"><path d="M29.4146,19,27.7,17.2852A2.97,2.97,0,0,0,28,16a3,3,0,1,0-3,3,2.97,2.97,0,0,0,1.2864-.3L28,20.4141V28H22V25a7.0078,7.0078,0,0,0-7-7H9a7.008,7.008,0,0,0-7,7v5H30V20.4141A1.988,1.988,0,0,0,29.4146,19ZM4,25a5.006,5.006,0,0,1,5-5h6a5.0059,5.0059,0,0,1,5,5v3H4Z"/><path d="M12,4A5,5,0,1,1,7,9a5,5,0,0,1,5-5m0-2a7,7,0,1,0,7,7A7,7,0,0,0,12,2Z"/></symbol><symbol id="i-video" viewBox="0 0 32 32"><path d="M21,26H4a2,2,0,0,1-2-2V8A2,2,0,0,1,4,6H21a2,2,0,0,1,2,2v4.06l5.42-3.87A1,1,0,0,1,30,9V23a1,1,0,0,1-1.58.81L23,19.94V24A2,2,0,0,1,21,26ZM4,8V24H21V18a1,1,0,0,1,1.58-.81L28,21.06V10.94l-5.42,3.87A1,1,0,0,1,21,14V8Z"/></symbol><symbol id="i-volume--mute" viewBox="0 0 32 32"><polygon points="31 12.41 29.59 11 26 14.59 22.41 11 21 12.41 24.59 16 21 19.59 22.41 21 26 17.41 29.59 21 31 19.59 27.41 16 31 12.41"/><path d="M18,30a1,1,0,0,1-.71-.3L9.67,22H3a1,1,0,0,1-1-1H2V11a1,1,0,0,1,1-1H9.67l7.62-7.7a1,1,0,0,1,1.41,0A1,1,0,0,1,19,3V29A1,1,0,0,1,18,30ZM4,20h6a1.17,1.17,0,0,1,.79.3L17,26.57V5.43L10.79,11.7A1.17,1.17,0,0,1,10,12H4Z"/></symbol><symbol id="i-wifi--off" viewBox="0 0 32 32"><circle cx="16" cy="25" r="2"/><path d="M30,3.4141,28.5859,2,2,28.5859,3.4141,30,14.0962,19.3179a5.9359,5.9359,0,0,1,6.01,1.3193L21.52,19.2236a7.9669,7.9669,0,0,0-5.125-2.2041l3.3875-3.3877a11.9908,11.9908,0,0,1,4.5647,2.7647L25.76,14.9829A13.975,13.975,0,0,0,21.334,12.08L24.3308,9.083a17.9364,17.9364,0,0,1,4.2546,3.0747L30,10.7432v-.002a20.02,20.02,0,0,0-4.1895-3.1377Z"/><path d="M14.68,13.0776l2.0415-2.0415C16.481,11.0234,16.2437,11,16,11a13.9447,13.9447,0,0,0-9.771,3.9927l1.4136,1.4136A11.97,11.97,0,0,1,14.68,13.0776Z"/><path d="M16,7a17.87,17.87,0,0,1,4.2324.5254L21.875,5.8828A19.9537,19.9537,0,0,0,2,10.7412v.0225L3.4043,12.168A17.9193,17.9193,0,0,1,16,7Z"/></symbol></svg>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/readme/icon.png" alt="" width="22" height="22">SigmaFlow</a>
+    <nav class="links">
+      <a href="#dictation">Dictation</a>
+      <a href="#write">Autowrite</a>
+      <a href="#meetings">Meetings</a>
+      <a class="opt" href="#mac">Privacy</a>
+      <a class="opt" href="#faq">Questions</a>
+    </nav>
+    <span class="sep"></span>
+    <a class="gh" href="https://github.com/itsgrj/SigmaFlow" aria-label="SigmaFlow on GitHub"><svg class="icon"><use href="#i-logo--github"/></svg></a>
+    <a class="btn small light" href="https://github.com/itsgrj/SigmaFlow/releases/latest/download/SigmaFlow.dmg">Download</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1 class="h1 reveal">You talk faster<br>than you type.</h1>
+      <div class="hero-sub reveal">
+        <p class="lede">SigmaFlow writes what you say wherever your cursor is. It also takes your meeting notes and writes your replies. Free, and it runs on your Mac.</p>
+        <a class="news" href="https://github.com/itsgrj/SigmaFlow/releases"><span class="dot"></span>Use your own AI model <span class="dim">What’s new<svg class="icon sm"><use href="#i-arrow--right"/></svg></span></a>
+      </div>
+      <div class="ctas reveal">
+        <a class="btn light" href="https://github.com/itsgrj/SigmaFlow/releases/latest/download/SigmaFlow.dmg"><svg class="icon"><use href="#i-download"/></svg>Download for Mac</a>
+        <a class="btn" href="https://github.com/itsgrj/SigmaFlow"><svg class="icon"><use href="#i-logo--github"/></svg>View on GitHub</a>
+        <span class="req">macOS 26 or later, on Apple silicon</span>
+      </div>
+
+      <div class="stage reveal">
+        <div class="stage-bar">
+          <div class="tabs" role="tablist" aria-label="See it in">
+            <button class="tab on" role="tab" data-i="0"><img src="apps/slack.png" alt="">Slack</button>
+            <button class="tab" role="tab" data-i="1"><img src="apps/gmail.svg" alt="">Gmail</button>
+            <button class="tab" role="tab" data-i="2"><img src="apps/cursor.svg" alt="">Cursor</button>
+          </div>
+          <div class="try"><span class="state" id="tryState">Try it with your own voice:</span><button class="hold" id="holdKey" aria-label="Hold to talk">Hold Right ⌘</button></div>
+        </div>
+        <div class="screen"><div class="glass desk-box" data-w="1040" data-h="650" data-nw="640" data-nh="760">
+        <div class="desk" data-scene="live" data-dock="finder,chrome,slack,cursor,mail,notes,claude,sigmaflow" data-on="slack" data-app="Slack" aria-label="SigmaFlow writing what is said into Slack, Gmail and Cursor">
+
+          <div class="win slack" data-app-win="slack" style="left:40px;right:40px;top:44px;bottom:96px">
+            <div class="top"><div class="lights"><i></i><i></i><i></i></div><div class="search"><svg class="i"><use href="#i-search"/></svg>Search Northwind</div></div>
+            <div class="wb">
+              <div class="rail"><div class="ws">N</div><div class="rb on"><i><svg class="i"><use href="#i-home"/></svg></i>Home</div><div class="rb"><i><svg class="i"><use href="#i-chat"/></svg></i>DMs</div><div class="rb"><i><svg class="i"><use href="#i-notification"/></svg></i>Activity</div><div class="rb"><i><svg class="i"><use href="#i-overflow-menu--horizontal"/></svg></i>More</div></div>
+              <div class="side">
+                <h4>Northwind <svg class="i"><use href="#i-chevron--down"/></svg></h4>
+                <div class="it"><svg class="i"><use href="#i-chat"/></svg>Threads</div>
+                <div class="it"><svg class="i"><use href="#i-headphones"/></svg>Huddles</div>
+                <div class="grp">Channels</div>
+                <div class="it"># general</div><div class="it on"># launch-q1</div><div class="it"><b># sales</b></div><div class="it"># design</div>
+                <div class="grp">Direct messages</div>
+                <div class="it"><span class="av" style="background:#E8710A">MC</span>Maya Chen</div>
+                <div class="it"><span class="av" style="background:#1A73E8">SR</span>Sam Rivera</div>
+                <div class="it"><span class="av" style="background:#188038">JP</span>Jon Park</div>
+              </div>
+              <div class="main">
+                <div class="chead"># launch-q1 <svg class="i"><use href="#i-chevron--down"/></svg></div>
+                <div class="msgs">
+                  <div class="day">Today</div>
+                  <div class="m"><span class="av" style="background:#9334E6">AD</span><div><span class="n">Amara Diallo</span><span class="t">10:31 AM</span><p>Landing page is live on staging.</p></div></div>
+                  <div class="m"><span class="av" style="background:#1A73E8">SR</span><div><span class="n">Sam Rivera</span><span class="t">10:42 AM</span><p>Can someone confirm the webinar date? I need it for the LinkedIn post.</p></div></div>
+                </div>
+                <div class="compose">
+                  <div class="tools"><svg class="i"><use href="#i-text--bold"/></svg><svg class="i"><use href="#i-text--italic"/></svg><svg class="i"><use href="#i-text--strikethrough"/></svg><svg class="i"><use href="#i-link"/></svg><svg class="i"><use href="#i-list--bulleted"/></svg><svg class="i"><use href="#i-code"/></svg></div>
+                  <div class="field" data-field data-ph="Message #launch-q1"></div>
+                  <div class="bar"><svg class="i"><use href="#i-add"/></svg><svg class="i"><use href="#i-face--satisfied"/></svg><svg class="i"><use href="#i-at"/></svg><span class="send"><svg class="i"><use href="#i-send--filled"/></svg></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="win chrome hide" data-app-win="gmail" style="left:40px;right:40px;top:44px;bottom:96px">
+            <div class="ctabs"><div class="lights"><i></i><i></i><i></i></div><div class="ctab"><img src="apps/gmail.svg" alt="">Pilot for the sales team - Gmail</div><div class="ctab off"><img src="apps/meet.svg" alt="">Google Meet</div></div>
+            <div class="omni"><svg class="i"><use href="#i-arrow--left"/></svg><svg class="i"><use href="#i-arrow--right"/></svg><svg class="i"><use href="#i-renew"/></svg><div class="url">mail.google.com/mail/u/0/#inbox</div><svg class="i"><use href="#i-star"/></svg></div>
+            <div class="page"><div class="gmail">
+              <div class="logo"><svg class="i"><use href="#i-menu"/></svg><img src="apps/gmail.svg" alt=""><span>Gmail</span></div>
+              <div class="gsearch"><div><svg class="i"><use href="#i-search"/></svg>Search mail</div></div>
+              <nav>
+                <div class="compose"><svg class="i"><use href="#i-pen"/></svg>Compose</div>
+                <div class="nv on"><svg class="i"><use href="#i-email"/></svg>Inbox<em>3</em></div>
+                <div class="nv"><svg class="i"><use href="#i-star"/></svg>Starred</div>
+                <div class="nv"><svg class="i"><use href="#i-time"/></svg>Snoozed</div>
+                <div class="nv"><svg class="i"><use href="#i-send"/></svg>Sent</div>
+                <div class="nv"><svg class="i"><use href="#i-document"/></svg>Drafts<em>2</em></div>
+              </nav>
+              <div class="gcard">
+                <h2>Pilot for the sales team <small>Inbox</small></h2>
+                <div class="from"><span class="gav" style="background:#188038">J</span><div><b>Jon Park</b> <span>to me</span></div><span>9:15 AM</span></div>
+                <p class="msg">Hi, could you send me a short summary of what the pilot includes? I’d like to share it with the team before Friday.</p>
+                <div class="reply">
+                  <div class="to"><svg class="i"><use href="#i-reply"/></svg>Jon Park</div>
+                  <div class="field" data-field></div>
+                  <div class="gbar"><span class="gsend">Send</span><svg class="i"><use href="#i-text--bold"/></svg><svg class="i"><use href="#i-attachment"/></svg><svg class="i"><use href="#i-link"/></svg><svg class="i"><use href="#i-face--satisfied"/></svg></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+
+          <div class="win cursor hide" data-app-win="cursor" style="left:40px;right:40px;top:44px;bottom:96px">
+            <div class="top"><div class="lights"><i></i><i></i><i></i></div><div class="t">northwind-app</div></div>
+            <div class="wb">
+              <div class="act"><svg class="i on"><use href="#i-document"/></svg><svg class="i"><use href="#i-search"/></svg><svg class="i"><use href="#i-branch"/></svg><svg class="i"><use href="#i-debug"/></svg><svg class="i"><use href="#i-apps"/></svg></div>
+              <div class="ctree">
+                <div class="h">NORTHWIND-APP</div>
+                <div style="padding-left:12px">⌄ src</div>
+                <div style="padding-left:24px">⌄ components</div>
+                <div class="on" style="padding-left:36px"><span class="ts">TS</span>SignupForm.tsx</div>
+                <div style="padding-left:36px"><span class="ts">TS</span>LoginForm.tsx</div>
+                <div style="padding-left:24px">⌄ api</div>
+                <div style="padding-left:36px"><span class="ts">TS</span>signup.ts</div>
+                <div style="padding-left:12px">package.json</div>
+              </div>
+              <div class="ed">
+                <div class="etabs"><div class="etab"><span class="ts">TS</span>SignupForm.tsx</div></div>
+<pre><i>1</i><span class="k">import</span> { <span class="v">useState</span> } <span class="k">from</span> <span class="s">'react'</span>
+<i>2</i><span class="k">import</span> { <span class="v">signup</span> } <span class="k">from</span> <span class="s">'../api/signup'</span>
+<i>3</i>
+<i>4</i><span class="k">export function</span> <span class="f">SignupForm</span>() {
+<i>5</i>  <span class="k">const</span> [<span class="v">email</span>, <span class="f">setEmail</span>] = <span class="f">useState</span>(<span class="s">''</span>)
+<i>6</i>
+<i>7</i>  <span class="k">async function</span> <span class="f">submit</span>() {
+<i>8</i>    <span class="k">await</span> <span class="f">signup</span>({ <span class="v">email</span> })
+<i>9</i>  }
+<i>10</i>
+<i>11</i>  <span class="k">return</span> (
+<i>12</i>    &lt;<span class="y">form</span> <span class="v">onSubmit</span>={<span class="v">submit</span>}&gt;
+<i>13</i>      &lt;<span class="y">input</span> <span class="v">value</span>={<span class="v">email</span>} /&gt;
+<i>14</i>      &lt;<span class="y">button</span>&gt;Sign up&lt;/<span class="y">button</span>&gt;
+<i>15</i>    &lt;/<span class="y">form</span>&gt;
+<i>16</i>  )
+<i>17</i>}</pre>
+              </div>
+              <div class="agent">
+                <div class="ah"><b>Agent</b><span>History</span></div>
+                <div class="empty"></div>
+                <div class="box"><div class="ctx"><span class="ts">TS</span>SignupForm.tsx</div><div class="field" data-field data-ph="Plan, search, build anything"></div><div class="cbar"><span class="chip">∞ Agent</span><span>Auto</span><span class="go"><svg class="i"><use href="#i-arrow--up"/></svg></span></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sf sf-panel sf-hud" style="bottom:84px"><div class="sf-row"><span class="sf-dot"></span><span>REC</span><span class="tm">00:00</span><span class="sf-meter"></span></div><div class="sf-text"></div></div>
+          <div class="sf sf-key" style="left:24px;bottom:24px">RIGHT &#8984;</div>
+        </div>
+      </div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip wrap reveal" aria-label="Apps it works in">
+    <p><b>Works wherever you type.</b> Nothing to set up in each app.</p>
+    <div class="logos">
+      <span><img src="apps/slack.png" alt="">Slack</span>
+      <span><img src="apps/gmail.svg" alt="">Gmail</span>
+      <span><img src="apps/cursor.svg" alt="">Cursor</span>
+      <span><img src="apps/claude.png" alt="">Claude</span>
+      <span><img src="apps/chatgpt.svg" alt="">ChatGPT</span>
+      <span><img src="apps/notion.png" alt="">Notion</span>
+      <span><img src="apps/linear.svg" alt="">Linear</span>
+      <span><img src="apps/figma.png" alt="">Figma</span>
+      <span><img src="apps/terminal.png" alt="">Terminal</span>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="dictation">
+    <div class="center-head reveal">
+      <p class="fig">1.0 Dictation</p>
+      <h2 class="h2" style="margin-top:18px">Say it the way you think.<br><span class="dim">Get it the way you’d type it.</span></h2>
+      <p class="lede">Hold a key and talk the way you would to a colleague. SigmaFlow writes what you meant, spelled right, with the commas where they go.</p>
+    </div>
+    <div class="grid reveal">
+      <div class="cell">
+        <span class="fig">Fig 1.1</span>
+        <div class="art"><div class="art-stack">
+          <span class="keycap" id="figKey"><b>⌘</b>command</span>
+          <div class="mini-hud"><div class="r"><i></i>REC <em id="figTm">00:00</em><span class="m" id="figMeter"></span></div><div class="t" id="figText"></div></div>
+        </div></div>
+        <h3 class="h3">Hold a key, talk, let go</h3>
+        <p class="p">Hold Right ⌘ and talk. Your words show up while you speak, and land where your cursor is when you let go.</p>
+      </div>
+      <div class="cell" id="cleanup">
+        <span class="fig">Fig 1.2</span>
+        <div class="art"><div style="width:100%;max-width:320px"><div class="said" id="said"></div><div class="wrote" id="wrote"></div></div></div>
+        <h3 class="h3">The ums come out</h3>
+        <p class="p">Say um, pause, take your time. SigmaFlow keeps what you meant and drops the rest.</p>
+      </div>
+      <div class="cell">
+        <span class="fig">Fig 1.3</span>
+        <div class="art"><div class="snip">
+          <div class="row"><span><s style="color:var(--text-4)">ver sell</s></span><svg class="icon sm"><use href="#i-arrow--right"/></svg><span>Vercel</span><em>LEARNED</em></div>
+          <div class="row"><span><s style="color:var(--text-4)">north wind</s></span><svg class="icon sm"><use href="#i-arrow--right"/></svg><span>Northwind</span><em>LEARNED</em></div>
+          <div class="row"><span><s style="color:var(--text-4)">maya chan</s></span><svg class="icon sm"><use href="#i-arrow--right"/></svg><span>Maya Chen</span><em>LEARNED</em></div>
+        </div></div>
+        <h3 class="h3">Names come out right</h3>
+        <p class="p">Fix a name once and SigmaFlow learns it. Vercel stays Vercel, every time after.</p>
+      </div>
+      <div class="cell">
+        <span class="fig">Fig 1.4</span>
+        <div class="art"><div class="snip">
+          <div class="row"><em>you say</em><span>“my calendar link”</span></div>
+          <div class="row" style="background:var(--raise);border-color:var(--line-2)"><em>it types</em><span>cal.example.com/you</span></div>
+        </div></div>
+        <h3 class="h3">Snippets for what you type every day</h3>
+        <p class="p">Pick a few words, save the text that goes with them, and SigmaFlow types it whenever you say them.</p>
+      </div>
+      <div class="cell" id="styleCell">
+        <span class="fig">Fig 1.5</span>
+        <div class="art"><div class="style-keys">
+          <div><span class="kbd">⌥1</span><p>A formal email</p></div>
+          <div><span class="kbd">⌥2</span><p>A quick chat</p></div>
+          <div><span class="kbd">⌥3</span><p>The way you write</p></div>
+        </div></div>
+        <h3 class="h3">Rewrite anything in your styles</h3>
+        <p class="p">Select any text and press ⌥1 to ⌥5. SigmaFlow rewrites it in place, as a formal email, a quick chat, or the way you write.</p>
+      </div>
+      <div class="cell" id="speedCell">
+        <span class="fig">Fig 1.6</span>
+        <div class="art"><div class="bars">
+          <div><div class="lab"><span>Talking</span><b>about 150 words a minute</b></div><div class="track"><div class="fill" data-w="100"></div></div></div>
+          <div><div class="lab"><span>Typing</span><b>about 40 words a minute</b></div><div class="track"><div class="fill slow" data-w="27"></div></div></div>
+        </div></div>
+        <h3 class="h3">Almost four times faster</h3>
+        <p class="p">Most people say about 150 words a minute. They type about 40.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="write">
+    <div class="sec-head reveal">
+      <div><p class="fig">2.0 Write anywhere</p><h2 class="h2" style="margin-top:18px">Hold a key, talk, let go.<br><span class="dim">It’s written.</span></h2></div>
+      <div><p class="lede">Talk to your coding agent, answer a message, or fix a name once. SigmaFlow writes in the app you’re in, at the cursor.</p></div>
+    </div>
+    <div class="panel reveal" data-panel>
+      <span class="fig">Fig 2.1</span>
+      <div class="picks">
+        <button class="pick on"><span class="t"><img src="apps/terminal.png" alt="" width="16" height="16" style="border-radius:4px">Talk to your coding agent</span><span class="d">Tell Claude Code what you want, the way you’d explain it to a colleague</span><span class="bar"><i></i></span></button>
+        <button class="pick"><span class="t"><img src="apps/slack.png" alt="" width="16" height="16" style="border-radius:4px">Replies, written for you</span><span class="d">Hold Right ⌥ and say what you want. SigmaFlow reads the message and writes the reply</span><span class="bar"><i></i></span></button>
+        <button class="pick"><span class="t"><img src="apps/notes.png" alt="" width="16" height="16" style="border-radius:4px">Names come out right</span><span class="d">Fix a word once in any app and SigmaFlow adds it to your dictionary</span><span class="bar"><i></i></span></button>
+      </div>
+      <div class="views">
+        <div class="screen"><div class="glass desk-box" data-w="900" data-h="580" data-nw="640" data-nh="640"><div class="desk" data-scene="claudecode" data-dock="finder,chrome,slack,terminal,cursor,notes,sigmaflow" data-on="terminal" data-app="Terminal" aria-label="Dictating a request to Claude Code in Terminal"><div class="win term" style="left:28px;right:28px;top:42px;bottom:92px"><div class="top"><div class="lights"><i></i><i></i><i></i></div><div class="t">northwind-app: claude</div></div>
+ <div class="scr"><div class="cc-box"><b>✻</b> Welcome to <b>Claude Code</b><br><br><span class="cc-dim">/help for help, /status for your current setup</span><br><br><span class="cc-dim">cwd: ~/code/northwind-app</span></div>
+ <div class="cc-hist" style="margin-top:14px;color:#9a9a9a"></div><div class="cc-out"></div><div class="cc-in"></div>
+ <div class="cc-dim" style="margin-top:6px;font-size:12px">? for shortcuts</div></div></div><div class="sf sf-panel sf-hud" style="bottom:84px"><div class="sf-row"><span class="sf-dot"></span><span>REC</span><span class="tm">00:00</span><span class="sf-meter"></span></div><div class="sf-text"></div></div><div class="sf sf-key" style="left:20px;bottom:22px">RIGHT &#8984;</div></div></div></div>
+        <div class="screen"><div class="glass desk-box" data-w="900" data-h="580" data-nw="640" data-nh="640"><div class="desk" data-scene="autowrite" data-dock="finder,chrome,slack,mail,notes,claude,sigmaflow" data-on="slack" data-app="Slack" aria-label="Autowrite writing a reply to Maya in Slack"><div class="spot"></div>
+ <div class="win slack" style="left:28px;right:28px;top:42px;bottom:92px"><div class="top"><div class="lights"><i></i><i></i><i></i></div><div class="search"><svg class="i"><use href="#i-search"/></svg>Search Northwind</div></div>
+ <div class="wb"><div class="rail"><div class="ws">N</div><div class="rb"><i><svg class="i"><use href="#i-home"/></svg></i>Home</div><div class="rb on"><i><svg class="i"><use href="#i-chat"/></svg></i>DMs</div><div class="rb"><i><svg class="i"><use href="#i-notification"/></svg></i>Activity</div></div>
+ <div class="side"><h4>Northwind <svg class="i"><use href="#i-chevron--down"/></svg></h4><div class="grp">Channels</div><div class="it"># general</div><div class="it"># launch-q1</div><div class="it"># sales</div>
+ <div class="grp">Direct messages</div><div class="it on"><span class="av" style="background:#E8710A">MC</span>Maya Chen</div><div class="it"><span class="av" style="background:#1A73E8">SR</span>Sam Rivera</div></div>
+ <div class="main"><div class="chead"><span class="av" style="background:#E8710A">MC</span>Maya Chen <svg class="i"><use href="#i-chevron--down"/></svg></div>
+ <div class="msgs"><div class="day">Today</div><div class="m"><span class="av" style="background:#E8710A">MC</span><div><span class="n">Maya Chen</span><span class="t">10:42 AM</span><p>Thanks for the demo. Two things before I take it to my boss: pricing for 40 seats, and is SSO included?</p></div></div></div>
+ <div class="compose"><div class="tools"><svg class="i"><use href="#i-text--bold"/></svg><svg class="i"><use href="#i-text--italic"/></svg><svg class="i"><use href="#i-text--strikethrough"/></svg><svg class="i"><use href="#i-link"/></svg><svg class="i"><use href="#i-list--bulleted"/></svg><svg class="i"><use href="#i-code"/></svg></div><div class="field" data-field data-ph="Message Maya Chen"></div><div class="bar"><svg class="i"><use href="#i-add"/></svg><svg class="i"><use href="#i-face--satisfied"/></svg><svg class="i"><use href="#i-at"/></svg><span class="send"><svg class="i"><use href="#i-send--filled"/></svg></span></div></div></div></div></div>
+ <div class="sf sf-panel sf-hud" style="bottom:84px"><div class="sf-row"><svg class="i"><use href="#i-pen"/></svg><span>AUTOWRITE</span><span class="tm">00:00</span><span class="sf-meter"></span></div><div class="sf-ask"><span class="sf-shot"></span><div class="q"></div></div><div class="sf-write"></div></div>
+ <div class="sf sf-key" style="left:20px;bottom:22px">RIGHT &#8997;</div><div class="pointer"></div></div></div></div>
+        <div class="screen"><div class="glass desk-box" data-w="900" data-h="580" data-nw="640" data-nh="640"><div class="desk" data-scene="learns" data-dock="finder,chrome,slack,mail,notes,sigmaflow" data-on="notes" data-app="Notes" aria-label="Fixing a name in Notes, and SigmaFlow adding it to the dictionary"><div class="win notes" style="left:28px;right:28px;top:42px;bottom:92px"><div class="fold"><div class="lights"><i></i><i></i><i></i></div><div class="g">iCloud</div><div class="it on"><svg class="i"><use href="#i-folder"/></svg>Notes<span style="margin-left:auto;color:#8a8a8a">12</span></div><div class="it"><svg class="i"><use href="#i-folder"/></svg>Work</div><div class="it"><svg class="i"><use href="#i-folder"/></svg>Ideas</div></div>
+ <div class="list"><div class="it on"><b>Launch checklist</b>10:42 AM</div><div class="it"><b>Webinar outline</b>Yesterday</div><div class="it"><b>Pricing questions</b>Monday</div></div>
+ <div class="page"><div class="date">22 October 2026 at 10:42 AM</div><h3>Launch checklist</h3><div class="field" data-field></div></div></div>
+ <div class="sf sf-panel sf-hud" style="bottom:84px"><div class="sf-row"><span class="sf-dot"></span><span>REC</span><span class="tm">00:00</span><span class="sf-meter"></span></div><div class="sf-text"></div></div>
+ <div class="sf sf-panel sf-notice" style="bottom:84px"><div class="e">ADDING TO DICTIONARY</div><div class="pair"><s>Ver sell</s><span>→</span><span>Vercel</span></div><span class="sf-btn">Not now</span><div class="sf-line"><i></i></div></div>
+ <div class="sf sf-key" style="left:20px;bottom:22px">RIGHT &#8984;</div></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="meetings">
+    <div class="sec-head reveal">
+      <div><p class="fig">3.0 Meetings</p><h2 class="h2" style="margin-top:18px">Every conversation,<br><span class="dim">written down.</span></h2></div>
+      <div><p class="lede">Sales calls, standups and planning sessions, in English and Tamil, written down on your Mac the moment they end. No bots join your calls.</p></div>
+    </div>
+    <div class="panel reveal" data-panel>
+      <span class="fig">Fig 3.1</span>
+      <div class="picks">
+        <button class="pick on"><span class="t"><img src="apps/meet.svg" alt="" width="16" height="16">No bots in your meetings</span><span class="d">When a call starts, SigmaFlow asks to record it, and hears both sides, even through AirPods</span><span class="bar"><i></i></span></button>
+        <button class="pick"><span class="t"><img src="apps/slides.png" alt="" width="16" height="16" style="border-radius:4px">Notes for meetings in a room</span><span class="d">Press ⌃⌥N and a small card writes the conversation down as it happens</span><span class="bar"><i></i></span></button>
+        <button class="pick"><span class="t"><img src="apps/claude.png" alt="" width="16" height="16" style="border-radius:4px">Ask Claude about any meeting</span><span class="d">Add SigmaFlow to Claude Desktop with one click, then ask what was said</span><span class="bar"><i></i></span></button>
+      </div>
+      <div class="views">
+        <div class="screen"><div class="glass desk-box" data-w="900" data-h="580" data-nw="640" data-nh="640"><div class="desk" data-scene="meet" data-dock="finder,chrome,slack,mail,meet,sigmaflow" data-on="chrome" data-app="Google Chrome" aria-label="A Google Meet call, and SigmaFlow asking to record it"><div class="win chrome" style="left:28px;right:28px;top:42px;bottom:92px"><div class="ctabs"><div class="lights"><i></i><i></i><i></i></div><div class="ctab"><img src="apps/meet.svg" alt="">Meet: Northwind discovery call</div><div class="ctab off"><img src="apps/gmail.svg" alt="">Inbox (3) - Gmail</div></div>
+ <div class="omni"><svg class="i"><use href="#i-arrow--left"/></svg><svg class="i"><use href="#i-arrow--right"/></svg><svg class="i"><use href="#i-renew"/></svg><div class="url">meet.google.com/nwd-call-tue</div><svg class="i"><use href="#i-star"/></svg></div>
+ <div class="page"><div class="meet"><div class="grid"><div class="tile"><span class="gav" style="background:#E8710A">M</span><span class="nm">Maya Chen</span></div><div class="tile"><span class="gav" style="background:#1A73E8">J</span><span class="nm">Jon Park</span></div><div class="tile"><span class="gav" style="background:#188038">A</span><span class="nm">Amara Diallo</span></div><div class="tile"><span class="gav" style="background:#9334E6">Y</span><span class="nm">You</span></div></div>
+ <div class="ctl"><span>2:30 PM | Northwind discovery call</span><div class="btns"><span><svg class="i"><use href="#i-microphone"/></svg></span><span><svg class="i"><use href="#i-video"/></svg></span><span><svg class="i"><use href="#i-closed-caption"/></svg></span><span><svg class="i"><use href="#i-screen"/></svg></span><span><svg class="i"><use href="#i-overflow-menu--vertical"/></svg></span><span class="end"><svg class="i"><use href="#i-phone--off"/></svg></span></div><span><svg class="i"><use href="#i-user--multiple"/></svg></span></div></div></div></div>
+ <div class="sf sf-panel sf-call" style="bottom:84px"><div class="r"><img src="apps/sigmaflow.png" alt=""><div class="q">Record this meeting?</div></div><div class="bs"><span data-b="video"><svg class="i"><use href="#i-video"/></svg>With video</span><span data-b="sound"><svg class="i"><use href="#i-microphone"/></svg>Sound only</span></div><div class="sf-line"><i></i></div></div>
+ <div class="pointer"></div></div></div></div>
+        <div class="screen"><div class="glass desk-box" data-w="900" data-h="580" data-nw="640" data-nh="640"><div class="desk" data-scene="livenotes" data-dock="finder,chrome,slides,slack,notes,sigmaflow" data-on="chrome" data-app="Google Chrome" aria-label="SigmaFlow writing a planning session down beside a Google Slides deck"><div class="win chrome" style="left:28px;right:28px;top:42px;bottom:92px"><div class="ctabs"><div class="lights"><i></i><i></i><i></i></div><div class="ctab"><img src="apps/slides.png" alt="">Q1 launch plan - Google Slides</div></div>
+ <div class="omni"><svg class="i"><use href="#i-arrow--left"/></svg><svg class="i"><use href="#i-arrow--right"/></svg><svg class="i"><use href="#i-renew"/></svg><div class="url">docs.google.com/presentation</div><svg class="i"><use href="#i-star"/></svg></div>
+ <div class="page"><div class="slide"><div class="in"><div class="stag">Q1 LAUNCH</div><h1>Three channels,<br>one launch.</h1><div class="ch"><div><b>Email</b>A week before</div><div><b>LinkedIn</b>Sam’s posts</div><div><b>Webinar</b>Thursday the 12th</div></div></div></div></div></div>
+ <div class="sf sf-panel sf-notes on"><div class="sf-row"><span class="sf-dot"></span><span>REC</span><span class="tm">11:02</span><span class="sf-meter"></span><span class="bt"><span><svg class="i"><use href="#i-laptop"/></svg></span><span><svg class="i"><use href="#i-camera"/></svg></span><span><svg class="i"><use href="#i-pause"/></svg></span><span><svg class="i"><use href="#i-stop"/></svg>Stop</span></span></div><div class="sf-lines"></div></div></div></div></div>
+        <div class="screen"><div class="glass desk-box" data-w="900" data-h="580" data-nw="640" data-nh="640"><div class="desk" data-scene="claude" data-dock="finder,chrome,slack,claude,notes,sigmaflow" data-on="claude" data-app="Claude" aria-label="Claude Desktop answering a question about a meeting with SigmaFlow"><div class="win claude" style="left:28px;right:28px;top:42px;bottom:92px"><div class="cside"><div class="lights"><i></i><i></i><i></i></div><div class="new"><svg class="i"><use href="#i-add"/></svg>New chat</div><div class="rec">Recents</div><div class="ci on">Northwind follow-up</div><div class="ci">Q1 launch plan</div><div class="ci">Pricing page ideas</div><div class="ci">Webinar script</div></div>
+ <div class="cmain"><div class="thread"><div class="you">What did Northwind need before they’d sign?</div>
+ <div class="toolrow"><img src="apps/sigmaflow.png" alt="">SigmaFlow: Search recordings, “Northwind”</div>
+ <div class="toolrow"><img src="apps/sigmaflow.png" alt="">SigmaFlow: Read recording, Northwind discovery call</div>
+ <div style="display:flex;gap:12px;align-items:flex-start"><span class="mark" style="flex:none;margin-top:3px"></span><div class="ans"></div></div></div>
+ <div class="cin">Reply to Claude<span class="up"><svg class="i"><use href="#i-arrow--up"/></svg></span></div></div></div></div></div></div>
+      </div>
+    </div>
+    <div class="pair reveal">
+      <div>
+        <span class="fig">Fig 3.2</span>
+        <div class="screen"><div class="glass"><img src="assets/readme/tamil.png" alt="A meeting transcript in Tamil and English, each line in its own script" width="960" height="600" loading="lazy"></div></div>
+        <h3 class="h3">Tamil and English, as you speak them</h3>
+        <p class="p" style="margin-top:6px">SigmaFlow hears which is which, and writes Tamil in Tamil and English in English.</p>
+      </div>
+      <div>
+        <span class="fig">Fig 3.3</span>
+        <div class="screen"><div class="glass"><img src="assets/readme/search.png" alt="Typing whiteboard finds the photos of whiteboards and the line that mentions one" width="960" height="600" loading="lazy"></div></div>
+        <h3 class="h3">Find it by what was said, or shown</h3>
+        <p class="p" style="margin-top:6px">Search every meeting by meaning. Type “whiteboard” and every whiteboard comes up, even in photos.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="mac">
+    <div class="center-head reveal">
+      <p class="fig">4.0 Made for the Mac</p>
+      <h2 class="h2" style="margin-top:18px">A key away, in every app.<br><span class="dim">And it never leaves your Mac.</span></h2>
+    </div>
+    <div class="cards reveal">
+      <div class="card">
+        <div class="kb" id="kb" aria-hidden="true"></div>
+        <div class="chips" id="chips">
+          <button class="chip on" data-k="rcmd"><span class="kbd">Right ⌘</span>Dictate</button>
+          <button class="chip" data-k="ropt"><span class="kbd">Right ⌥</span>Autowrite</button>
+          <button class="chip" data-k="lopt,1,2,3,4,5"><span class="kbd">⌥1 to ⌥5</span>Styles</button>
+          <button class="chip" data-k="ctrl,lopt,m"><span class="kbd">⌃⌥M</span>Record a meeting</button>
+          <button class="chip" data-k="ctrl,lopt,n"><span class="kbd">⌃⌥N</span>Take notes</button>
+        </div>
+        <div class="foot"><h3 class="h3">Made for your keyboard</h3><p class="p">Dictate, write a reply, rewrite, record or take notes, from any app, without opening a window.</p></div>
+      </div>
+      <div class="card">
+        <div class="local">
+          <div><svg class="icon"><use href="#i-microphone"/></svg><span>Hears you as you speak</span><em><i></i>On your Mac</em></div>
+          <div><svg class="icon"><use href="#i-user--multiple"/></svg><span>Tells the speakers apart</span><em><i></i>On your Mac</em></div>
+          <div><svg class="icon"><use href="#i-translate"/></svg><span>Hears Tamil</span><em><i></i>On your Mac</em></div>
+          <div><svg class="icon"><use href="#i-image"/></svg><span>Reads photos</span><em><i></i>On your Mac</em></div>
+          <div><svg class="icon"><use href="#i-search"/></svg><span>Searches by meaning</span><em><i></i>On your Mac</em></div>
+        </div>
+        <div class="foot"><h3 class="h3">Your recordings stay yours</h3><p class="p">Every model SigmaFlow needs runs on your Mac. Dictation, meetings and search work without the internet.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="files">
+    <div class="sec-head reveal">
+      <div><p class="fig">5.0 Your files</p><h2 class="h2" style="margin-top:18px">A folder on your Mac,<br><span class="dim">ready for any AI.</span></h2></div>
+      <div><p class="lede">Every meeting, conversation and dictation is saved as a plain file beside its audio and photos. Hand the folder to Claude, ChatGPT, Cursor or Obsidian and they understand it right away.</p></div>
+    </div>
+    <div class="files reveal" id="tree">
+      <div>
+        <div class="bar"><svg class="icon"><use href="#i-folder"/></svg>~/SigmaFlow</div>
+<pre><span class="ln">├── Meetings/2026/10 October/</span><span class="ln">│   └── <b>[ 22 Oct ] Thu 2.30 pm - 32 min - Northwind call/</b></span><span class="ln">│       ├── … Northwind call.md</span><span class="ln">│       └── … Northwind call.m4a</span><span class="ln">├── Conversations/2026/10 October/</span><span class="ln">│   └── <b>[ 20 Oct ] Tue 11.05 am - 48 min - Q1 launch plan/</b></span><span class="ln">│       ├── … Q1 launch plan.md</span><span class="ln">│       └── Photos/</span><span class="ln">└── Dictations/2026/10 October.md</span></pre>
+      </div>
+      <div>
+        <div class="bar"><svg class="icon"><use href="#i-document"/></svg>Northwind call.md</div>
+<pre><span class="ln"><b># [ 22 Oct ] Thu 2.30 pm - 32 min - Northwind call</b></span><span class="ln">Speakers: 3    Language: English</span><span class="ln">&nbsp;</span><span class="ln">| [00:00] | <b>Speaker 1:</b> Thanks for making time.</span><span class="ln">| [00:38] | <b>Speaker 2:</b> Our reps spend an hour a day</span><span class="ln">|         |   writing up calls.</span><span class="ln">| [01:12] | <b>Speaker 3:</b> And security won’t sign off</span><span class="ln">|         |   without SSO.</span></pre>
+        <p class="p note">Folders go by year and month. Each file says when it was, who was there and in what language, then every line with its time and its speaker.</p>
+      </div>
+    </div>
+
+    <div class="numbers reveal">
+      <div class="num"><div class="v">$0</div><div class="l">for all of it, with no account</div></div>
+      <div class="num"><div class="v">0</div><div class="l">bots joining your calls</div></div>
+      <div class="open">
+        <p class="q">Built in the open. <span>Read every line, suggest an idea, or send a fix.</span></p>
+        <div class="row"><span class="who"><svg class="icon"><use href="#i-logo--github"/></svg>Open source, GPL v3</span><a class="btn small" href="https://github.com/itsgrj/SigmaFlow">View on GitHub<svg class="icon sm"><use href="#i-arrow--up-right"/></svg></a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="faq">
+    <div class="faq">
+      <div class="reveal"><p class="fig">6.0 Questions</p><h2 class="h2" style="margin-top:18px">Before you<br>download.</h2></div>
+      <div class="reveal">
+        <div class="qa"><button aria-expanded="false">Is SigmaFlow really free?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>Yes. Every feature, with no account, no subscription and no trial. SigmaFlow is open source under the GPL v3.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">Does anything I say leave my Mac?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>No. Dictation, meetings and search run on your Mac, even without the internet. Only if you pick Claude or OpenRouter for styles and Autowrite does that text go to them, with your own key.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">Which Macs does it run on?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>macOS 26 Tahoe or later, on a Mac with Apple silicon (M1 or later). SigmaFlow downloads its speech model the first time you open it.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">Which apps does it work in?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>Anywhere you type: Mail, Slack, Notes, Cursor, Claude Code, your browser. SigmaFlow writes where your cursor is, with nothing to set up in each app.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">Which languages does it understand?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>Dictation starts in English, and the Models page has models for 25 languages or more than 100. Meetings can be in English, Tamil, or both at once.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">How is it different from the dictation built into macOS?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>SigmaFlow drops the ums, learns the names you fix, rewrites in your styles, writes replies, and takes meeting notes. Everything it writes is saved in a folder that’s yours.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">Why does macOS ask me to confirm the first time?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>SigmaFlow isn’t notarized by Apple yet. Open System Settings, then Privacy &amp; Security, and click Open Anyway. It asks once, and updates don’t ask again.</p></div></div></div>
+        <div class="qa"><button aria-expanded="false">How do updates work?<svg class="icon"><use href="#i-add"/></svg></button><div class="a"><div><p>SigmaFlow downloads a new version quietly and puts it in place the next time you quit. There’s nothing to click.</p></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="close wrap">
+    <h2 class="h2 reveal">You talk faster than you type.<br><span class="dim">Now SigmaFlow keeps up.</span></h2>
+    <div class="ctas reveal">
+      <a class="btn light" href="https://github.com/itsgrj/SigmaFlow/releases/latest/download/SigmaFlow.dmg"><svg class="icon"><use href="#i-download"/></svg>Download for Mac</a>
+      <a class="btn" href="https://github.com/itsgrj/SigmaFlow"><svg class="icon"><use href="#i-logo--github"/></svg>View on GitHub</a>
+    </div>
+    <span class="req reveal">Free and open source. macOS 26 or later.</span>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="#top"><img src="assets/readme/icon.png" alt="" width="22" height="22">SigmaFlow</a></div>
+      <div><h5>SigmaFlow</h5><a href="#dictation">Dictation</a><a href="#write">Autowrite</a><a href="#meetings">Meetings</a><a href="#meetings">Live notes</a><a href="#dictation">Styles</a></div>
+      <div><h5>Get started</h5><a href="https://github.com/itsgrj/SigmaFlow/releases/latest/download/SigmaFlow.dmg">Download</a><a href="https://github.com/itsgrj/SigmaFlow/releases">Release notes</a><a href="#faq">Questions</a><a href="https://github.com/itsgrj/SigmaFlow/blob/main/PRIVACY.md">Privacy policy</a></div>
+      <div><h5>Open source</h5><a href="https://github.com/itsgrj/SigmaFlow">GitHub</a><a href="https://github.com/itsgrj/SigmaFlow/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/itsgrj/SigmaFlow/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a><a href="https://github.com/itsgrj/SigmaFlow/blob/main/LICENSE">GPL v3</a></div>
+    </div>
+    <div class="base"><span>Free and open source, made on a Mac.</span><span>App names and logos belong to their owners, and are shown only to say where SigmaFlow works.</span></div>
+  </div>
+</footer>
+
+<script src="scenes.js"></script>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const sleep = ms => new Promise(r => setTimeout(r, reduce ? Math.min(ms, 60) : ms));
+  const PACE = 130; // SigmaFlow: one word every 130 ms
+
+  function spans(text) {
+    return text.split(/(\s+)/).filter(t => t).map(t => {
+      if (/^\s+$/.test(t)) return document.createTextNode(' ');
+      const s = document.createElement('span'); s.className = 'w'; s.textContent = t; return s;
+    });
+  }
+  async function flow(el, text, pace, alive = () => true) {
+    for (const p of spans(text)) {
+      if (!alive()) return false;
+      el.appendChild(p);
+      if (p.nodeType === 1) { void p.offsetWidth; p.classList.add('in'); if (!reduce) await new Promise(r => setTimeout(r, pace)); }
+    }
+    return alive();
+  }
+  const seenOnce = (el, fn, threshold = .35) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { o.disconnect(); fn(); } }), { threshold }).observe(el);
+
+  /* ---------- reveal, nav ---------- */
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  $$('.reveal').forEach(el => io.observe(el));
+  const nav = $('#nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
+
+  /* ---------- the hero: three apps, and your own voice on Right Command ---------- */
+  const desk = $('.desk[data-scene="live"]');
+  const items = [
+    { win: 'slack', app: 'Slack', on: 'slack',
+      said: 'yes, um, the webinar is on Thursday the 12th, and the email goes out a week before',
+      wrote: 'Yes, the webinar is on Thursday the 12th, and the email goes out a week before.' },
+    { win: 'gmail', app: 'Google Chrome', on: 'chrome',
+      said: 'hi Jon, uh, the pilot runs for two weeks with five reps, and we review the numbers together after',
+      wrote: 'Hi Jon, the pilot runs for two weeks with five reps, and we review the numbers together after.' },
+    { win: 'cursor', app: 'Cursor', on: 'cursor',
+      said: 'um, make the signup form show an error when the email is already taken',
+      wrote: 'Make the signup form show an error when the email is already taken.' }
+  ];
+  const tabs = $$('.stage .tab'), keyEl = $('.sf-key', desk), hold = $('#holdKey'), tryState = $('#tryState');
+  const hudEl = $('.sf-hud', desk), row = $('.sf-row', hudEl), hudText = $('.sf-text', hudEl), meter = $('.sf-meter', hudEl), tmEl = $('.tm', hudEl);
+  for (let i = 0; i < 14; i++) meter.append(document.createElement('i'));
+  const dots = [...meter.children];
+  let ix = 0, run = 0, user = false, held = false, mt = 0, ct = 0, lvl = 6, voice = 0;
+
+  function mode(m) {
+    const lead = row.firstElementChild, label = lead.nextElementSibling;
+    if (m === 'rec') { lead.outerHTML = '<span class="sf-dot"></span>'; label.textContent = 'REC'; }
+    else { lead.outerHTML = '<svg class="i spin"><use href="#i-circle-dash"/></svg>'; label.textContent = 'PROCESSING'; }
+  }
+  function hudShow() {
+    mode('rec'); hudEl.classList.add('on');
+    let s = 0; tmEl.textContent = '00:00';
+    clearInterval(ct); ct = setInterval(() => { s++; tmEl.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+    clearInterval(mt); mt = setInterval(() => {
+      const target = voice ? 4 + voice * 9 : 3 + Math.random() * 3;
+      lvl += (target - lvl) * .5 + (Math.random() - .5) * 2;
+      lvl = Math.max(1, Math.min(14, lvl)); dots.forEach((d, k) => d.classList.toggle('lit', k < Math.round(lvl)));
+    }, 90);
+  }
+  function hudQuiet() { clearInterval(mt); clearInterval(ct); dots.forEach(d => d.classList.remove('lit')); }
+  function hudHide() { hudQuiet(); hudEl.classList.remove('on'); }
+
+  const field = () => $(`[data-app-win="${items[ix].win}"] [data-field]`, desk);
+  const ready = on => $$(`[data-app-win="${items[ix].win}"] .send, [data-app-win="${items[ix].win}"] .go`, desk).forEach(b => b.classList.toggle('ready', on));
+  function blank(f) { f.innerHTML = '<span class="caret"></span>' + (f.dataset.ph ? `<span class="ph">${f.dataset.ph}</span>` : ''); }
+  async function land(f, text, alive, append) {
+    const had = append ? (f.dataset.typed || '') : '';
+    f.innerHTML = ''; const t = document.createElement('span'); f.append(t);
+    if (had) t.textContent = had + ' ';
+    const ok = await flow(t, text, 16, alive);
+    f.dataset.typed = (had ? had + ' ' : '') + text;
+    f.insertAdjacentHTML('beforeend', '<span class="caret"></span>');
+    return ok;
+  }
+  function show(i) {
+    ix = i;
+    $$('[data-app-win]', desk).forEach(w => w.classList.toggle('hide', w.dataset.appWin !== items[i].win));
+    $('.mb-app', desk).textContent = items[i].app;
+    $$('.dock span', desk).forEach(s => s.classList.toggle('on', [items[i].on, 'sigmaflow', 'finder'].includes(s.dataset.a)));
+    tabs.forEach((t, k) => t.classList.toggle('on', k === i));
+    const f = field(); f.dataset.typed = ''; blank(f); ready(false); hudText.innerHTML = '';
+  }
+  async function play(i) {
+    const id = ++run, alive = () => id === run;
+    show(i); await sleep(1000); if (!alive()) return;
+    keyEl.classList.add('down'); hudShow(); await sleep(450); if (!alive()) return;
+    if (!await flow(hudText, items[i].said, PACE * 2.2, alive)) return;
+    await sleep(600); if (!alive()) return;
+    keyEl.classList.remove('down'); mode('proc'); hudQuiet(); await sleep(500); if (!alive()) return;
+    hudHide(); await sleep(320); if (!alive()) return;
+    if (!await land(field(), items[i].wrote, alive)) return;
+    ready(true);
+    await sleep(3600); if (!alive() || user) return;
+    play((i + 1) % items.length);
+  }
+
+  // Live words: the browser's own speech recognition, shown the way the HUD shows them.
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, heard = '', ended = null, tick = 0, shown = [], target = [], denied = false, started = false;
+  function setTarget(text) {
+    target = text.trim().split(/\s+/).filter(Boolean);
+    shown.forEach((s, k) => { if (k < target.length && s.textContent !== target[k]) s.textContent = target[k]; });
+    while (shown.length > target.length) { const s = shown.pop(); if (s.previousSibling && s.previousSibling.nodeType === 3) s.previousSibling.remove(); s.remove(); }
+    if (!tick) tick = setInterval(step, PACE);
+  }
+  function step() {
+    if (shown.length >= target.length) return;
+    if (!shown.length) hudText.innerHTML = '';
+    if (shown.length) hudText.append(' ');
+    const s = document.createElement('span'); s.className = 'w'; s.textContent = target[shown.length];
+    hudText.append(s); void s.offsetWidth; s.classList.add('in'); shown.push(s);
+  }
+  const caughtUp = () => new Promise(r => { const c = () => (shown.length >= target.length ? r() : setTimeout(c, 40)); c(); });
+  function tidy(t) {
+    t = t.replace(/\b(um+|uh+|erm+|er|hmm+|ah)\b[,.]?\s*/gi, '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    t = t.replace(/\bi\b/g, 'I');
+    if (!/[.!?]$/.test(t)) t += '.';
+    return t;
+  }
+  function listen() {
+    heard = ''; shown = []; target = []; started = false;
+    rec = new SR();
+    rec.lang = navigator.language || 'en-US'; rec.continuous = true; rec.interimResults = true;
+    let done; ended = new Promise(r => done = r);
+    rec.onstart = () => { started = true; if (held) { tryState.textContent = 'Listening. Let go when you’re done.'; keyEl.classList.add('down'); hudShow(); hudText.innerHTML = '<span class="listen">Listening</span>'; } else rec.stop(); };
+    rec.onaudiostart = () => { voice = .2; };
+    rec.onresult = e => {
+      const t = [...e.results].map(r => r[0].transcript.trim()).join(' ');
+      heard = t; voice = 1; clearTimeout(rec._v); rec._v = setTimeout(() => voice = .2, 400);
+      setTarget(t);
+    };
+    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { denied = true; tryState.textContent = 'No microphone, so here is how it looks:'; } };
+    rec.onend = () => { voice = 0; done(); };
+    try { rec.start(); } catch { done(); }
+  }
+  async function press() {
+    if (held) return; held = true; user = true; run++;
+    hold.classList.add('down');
+    const f = field(); if (!f.dataset.typed) { blank(f); ready(false); }
+    hudText.innerHTML = '';
+    if (SR && !denied) {
+      tryState.textContent = 'Allow the microphone to see your own words.';
+      listen();
+      return;
+    }
+    keyEl.classList.add('down'); hudShow();
+    const id = run; await flow(hudText, items[ix].said, PACE * 2.2, () => id === run && held);
+  }
+  async function release(cancel) {
+    if (!held) return; held = false; hold.classList.remove('down'); keyEl.classList.remove('down');
+    const id = ++run, alive = () => id === run;
+    let text;
+    if (rec && SR && !denied) {
+      const wasOn = started;
+      try { rec.stop(); } catch {}
+      if (!wasOn) { rec = null; tryState.textContent = 'Try it with your own voice:'; return; }
+      mode('proc'); hudQuiet();
+      await Promise.race([ended, sleep(1500)]); rec = null;
+      setTarget(heard); await caughtUp(); clearInterval(tick); tick = 0;
+      text = cancel ? '' : tidy(heard);
+      await sleep(350);
+    } else {
+      mode('proc'); hudQuiet(); hudText.textContent = items[ix].said; await sleep(450);
+      text = cancel ? '' : items[ix].wrote;
+    }
+    if (!alive()) return;
+    hudHide(); await sleep(320); if (!alive()) return;
+    tryState.textContent = text ? 'Hold it again to add the next sentence.' : 'Nothing heard. Hold the key and talk.';
+    if (!text) { if (!field().dataset.typed) blank(field()); return; }
+    if (await land(field(), text, alive, true)) ready(true);
+  }
+  hold.addEventListener('pointerdown', e => { e.preventDefault(); hold.setPointerCapture(e.pointerId); press(); });
+  hold.addEventListener('pointerup', () => release()); hold.addEventListener('pointercancel', () => release());
+  hold.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('keydown', e => {
+    if (e.code === 'MetaRight' && !e.repeat) press();
+    else if (e.code === 'Escape' && held) release(true);
+  });
+  addEventListener('keyup', e => { if (e.code === 'MetaRight') release(); });
+  addEventListener('blur', () => release());
+  tabs.forEach((t, k) => t.addEventListener('click', () => { if (user) { run++; show(k); tryState.textContent = 'Hold the key and talk.'; } else play(k); }));
+  play(0);
+
+  /* ---------- fig 1.1: the key and the overlay ---------- */
+  const figKey = $('#figKey'), figText = $('#figText'), figTm = $('#figTm'), figMeter = $('#figMeter');
+  for (let i = 0; i < 12; i++) figMeter.append(document.createElement('b'));
+  seenOnce(figKey, async () => {
+    const lines = ['so the plan is, we ship the beta on Friday', 'can you move our call to three tomorrow', 'add a test for the empty email case'];
+    for (let n = 0; ; n = (n + 1) % lines.length) {
+      figText.innerHTML = ''; figTm.textContent = '00:00'; await sleep(900);
+      figKey.classList.add('down');
+      let s = 0; const t = setInterval(() => figTm.textContent = `00:0${++s}`, 1000);
+      const m = setInterval(() => [...figMeter.children].forEach((d, k) => d.classList.toggle('l', k < 3 + Math.random() * 8)), 90);
+      await sleep(300); await flow(figText, lines[n], PACE * 1.6);
+      await sleep(700); figKey.classList.remove('down'); clearInterval(t); clearInterval(m); [...figMeter.children].forEach(d => d.classList.remove('l'));
+      await sleep(2200);
+    }
+  });
+
+  /* ---------- fig 1.2: cleanup ---------- */
+  const cleans = [
+    { said: [['filler', 'um, '], 'add rate limiting to the signup endpoint, ', ['filler', 'uh, '], 'ten requests a minute per IP'], wrote: 'Add rate limiting to the signup endpoint, ten requests a minute per IP.' },
+    { said: ['so ', ['filler', 'like, '], 'the webinar is on Thursday the 12th, ', ['filler', 'um, '], 'and the email goes out a week before'], wrote: 'The webinar is on Thursday the 12th, and the email goes out a week before.' },
+    { said: [['filler', 'uh, '], 'can we move the review to ', ['filler', 'hmm, '], 'Friday morning'], wrote: 'Can we move the review to Friday morning?' }
+  ];
+  seenOnce($('#cleanup'), async () => {
+    for (let i = 0; ; i = (i + 1) % cleans.length) {
+      const c = cleans[i], said = $('#said'), wrote = $('#wrote');
+      said.innerHTML = ''; wrote.innerHTML = '';
+      for (const part of c.said) {
+        if (typeof part === 'string') said.append(part);
+        else { const s = document.createElement('span'); s.className = part[0]; s.textContent = part[1]; said.append(s); }
+      }
+      await sleep(1000); $$('.filler', said).forEach(f => f.classList.add('gone'));
+      await sleep(500); await flow(wrote, c.wrote, PACE);
+      await sleep(3400);
+    }
+  });
+
+  /* ---------- fig 1.5 and 1.6 ---------- */
+  seenOnce($('#styleCell'), () => {
+    const ks = $$('#styleCell .style-keys > div'); let k = 0;
+    const go = () => { ks.forEach((d, n) => d.classList.toggle('on', n === k)); k = (k + 1) % ks.length; };
+    go(); if (!reduce) setInterval(go, 1600);
+  });
+  seenOnce($('#speedCell'), () => $$('#speedCell .fill').forEach(f => f.style.width = f.dataset.w + '%'));
+
+  /* ---------- panels: pick on the left, the app on the right ---------- */
+  $$('[data-panel]').forEach(panel => {
+    const picks = $$('.pick', panel), views = $$('.views > .screen', panel), HOLD = 14000;
+    let cur = 0, auto = true, timer = 0;
+    function pick(i) {
+      cur = i; clearTimeout(timer);
+      picks.forEach((p, k) => {
+        p.classList.toggle('on', k === i);
+        const bar = $('.bar i', p); bar.classList.remove('run'); bar.style.transitionDuration = '0ms'; void bar.offsetWidth;
+        if (k === i && auto && !reduce) { bar.style.transitionDuration = HOLD + 'ms'; bar.classList.add('run'); }
+      });
+      views.forEach((v, k) => v.classList.toggle('on', k === i));
+      if (auto && !reduce) timer = setTimeout(() => pick((cur + 1) % picks.length), HOLD);
+    }
+    picks.forEach((p, k) => p.addEventListener('click', () => { auto = false; pick(k); }));
+    pick(0);
+  });
+
+  /* ---------- the keyboard ---------- */
+  const kb = $('#kb');
+  const rows = [
+    [['esc', 1.4, 'c'], ...'F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12'.split(' ').map(k => [k, 1, 'c']), ['', 1]],
+    [['`', 1, 'c'], ...'1 2 3 4 5 6 7 8 9 0'.split(' ').map(k => [k, 1, 'c', k]), ['-', 1, 'c'], ['=', 1, 'c'], ['delete', 1.6]],
+    [['tab', 1.6], ...'Q W E R T Y U I O P [ ]'.split(' ').map(k => [k, 1, 'c']), ['\\', 1, 'c']],
+    [['caps lock', 1.9], ...'A S D F G H J K L ; \''.split(' ').map(k => [k, 1, 'c']), ['return', 1.9]],
+    [['shift', 2.4], ...'Z X C V B N M , . /'.split(' ').map(k => [k, 1, 'c', k.toLowerCase()]), ['shift', 2.4]],
+    [['fn', 1], ['⌃ control', 1.2, '', 'ctrl'], ['⌥ option', 1.2, '', 'lopt'], ['⌘ command', 1.5, '', 'lcmd'], ['', 5.6], ['⌘ command', 1.5, '', 'rcmd'], ['⌥ option', 1.2, '', 'ropt'], ['←', 1, 'c'], ['↑↓', 1, 'c'], ['→', 1, 'c']]
+  ];
+  kb.innerHTML = rows.map(r => `<div class="kb-row">${r.map(([l, g, c, id]) => `<span class="kb-k ${c || ''}" style="flex-grow:${g}" ${id ? `data-id="${id}"` : ''}>${l}</span>`).join('')}</div>`).join('');
+  const chips = $$('#chips .chip'); let ci = 0, chipAuto = true;
+  function light(i) {
+    ci = i; chips.forEach((c, k) => c.classList.toggle('on', k === i));
+    const ids = chips[i].dataset.k.split(',');
+    $$('.kb-k', kb).forEach(k => k.classList.toggle('lit', ids.includes(k.dataset.id)));
+  }
+  chips.forEach((c, k) => c.addEventListener('click', () => { chipAuto = false; light(k); }));
+  light(0);
+  if (!reduce) setInterval(() => { if (chipAuto) light((ci + 1) % chips.length); }, 2400);
+
+  /* ---------- files, questions ---------- */
+  $$('#tree .ln').forEach((l, k) => l.style.transitionDelay = `${(k % 9) * 55}ms`);
+  seenOnce($('#tree'), () => $('#tree').classList.add('seen'), .3);
+  $$('.qa button').forEach(b => b.addEventListener('click', () => {
+    const qa = b.parentElement, open = !qa.classList.contains('open');
+    qa.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
+  }));
+})();
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:?usage: site/build.sh OUT_DIR}
 rm -rf "$OUT"
 mkdir -p "$OUT/assets/fonts" "$OUT/assets/readme"
-cp "$ROOT/site/index.html" "$ROOT/site/scenes.css" "$ROOT/site/scenes.js" "$OUT/"
+cp "$ROOT/site/index.html" "$ROOT/site/linear.html" "$ROOT/site/scenes.css" "$ROOT/site/scenes.js" "$OUT/"
 cp -R "$ROOT/site/apps" "$OUT/apps"
 cp "$ROOT/Resources/background-colour.jpg" "$OUT/assets/painting.jpg"
 cp "$ROOT/Resources/Fonts/GeistPixel-Square.ttf" "$ROOT/Resources/Fonts/GeistPixel-Circle.ttf" \
