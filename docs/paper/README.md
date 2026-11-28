@@ -105,3 +105,16 @@ Square since 28 Nov 2026.
 - **The traffic lights** sit on every screen; the app's own renders leave them out.
 - **The sidebar is the rail tint over the painting**, as the renders draw it; in the app it is
   native vibrancy with that tint over it.
+- **A transcript's path bar ends in "…"** where the app trims the recording's name in the
+  middle; Paper can only trim the end. The foot sits below the visible lines on every
+  transcript screen, as it does in the app, so it is only seen in the layer tree.
+
+## Changes since the first build
+
+- 28 Nov 2026, after the first build turned up bugs in the app: Dictionary rows carry the
+  LEARNED tag and the footer Delete all learned (screens, the Patterns master and the
+  learning flow); the overlay notices read NOTHING HEARD and MIC STOPPED with no timer or
+  meter, and the words dim while writing; Models' failed row offers Try again; the version
+  line reads After this; Autowrite's Saved is at full ink; the hands-free steps show only
+  their own dictation; transcripts end with the recording's path beside Delete; the Styles
+  chooser says OpenRouter.
