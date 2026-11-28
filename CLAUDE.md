@@ -97,7 +97,9 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   meeting's clock), and `DictationController.watchMicrophone` reopens once after 2 s with no
   buffers, then ends the run with what was heard and says so (Figma O1.17). An empty result
   after cleanup is never saved (O1.16); a dictation with nowhere to type (`focus() == .notText`)
-  is copied and the overlay says where it is (O1.15). Errors now keep the panel up.
+  is copied and the overlay says where it is (O1.15). Errors now keep the panel up. Those
+  two notices read MIC STOPPED and NOTHING HEARD, not ERROR (`DictationController.notice`),
+  and no message shows the timer or the meter.
 - **`endDictation` refuses re-entry while `.finishing`.** `.finishing` counts as active; the
   window is seconds wide (batch transcription + up to 4s of LLM cleanup) and a second press
   would paste the same utterance twice.
@@ -117,7 +119,7 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   "The HUD"). Silence is yes, and that is bearable only because four guardrails hold: the
   bar freezes while the pointer is on the card, the added rule shows ADDED with an Undo for
   two seconds, learned rules carry the LEARNED tag in the Dictionary, and Delete all learned
-  is one click. Do not remove any of the four. If repeated undoing shows up, the default is
+  (faint, under the Dictionary's learning switch, only while there are any) is one click. Do not remove any of the four. If repeated undoing shows up, the default is
   wrong, not the timer. Both clocks, the bar and the expiry, are one piece of state on the
   notice's model so the card never flips while the bar shows time left.
 - **The saved transcript follows the user's edits** (17 Oct 2026, Gokul: "capture the
@@ -1123,7 +1125,9 @@ Paper's fonts need `python3 Tools/paper-fonts.py` once per Mac. The Figma file "
 Where things moved on 10 Oct 2026: the rewrite engine and its key are on the Styles page
 (Custom styles tab), the learning switch is in the Dictionary footer, cleanup is one popup
 in Settings, and Settings has three tabs (Dictation, Connections, Your data). Nothing shows
-a Learned tag, a toast, or an engineering fact. Since 13 Oct 2026 Your data opens with the
+a toast or an engineering fact. Learned rules do carry the LEARNED tag, with Delete all
+learned under the learning switch (28 Nov 2026): the guardrails above and pick 08 of the
+browser autocorrect mockup asked for both, and the page had drawn neither. Since 13 Oct 2026 Your data opens with the
 SigmaFlow folder card (the path opens Finder, Change re-points it); its old "Show the folder"
 button, which opened the hidden Application Support folder, is gone.
 

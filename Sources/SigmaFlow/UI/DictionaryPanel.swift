@@ -57,7 +57,7 @@ struct DictionaryPanel: View {
                     CardScroll {
                         ForEach(entries) { entry in
                             DictionaryRow(entry: entry, onEdit: { edit(entry) }, onDelete: { delete(entry) })
-                            CardDivider()
+                            if entry.id != entries.last?.id { CardDivider() }
                         }
                     }
                 }
@@ -173,6 +173,17 @@ struct DictionaryPanel: View {
                     .foregroundStyle(DS.Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: DS.Space.measureFooter, alignment: .leading)
+                // Every learned rule gone in one click, the guardrail for when learning got
+                // it wrong more than once. Faint, like every delete; there only while there
+                // is something learned to delete.
+                let learned = store.entries.filter { $0.learnedOn != nil }
+                if !learned.isEmpty {
+                    FaintDeleteButton(title: "Delete all learned (\(learned.count.formatted()))") {
+                        if let editingID, learned.contains(where: { $0.id == editingID }) { clear() }
+                        store.delete(ids: Set(learned.map(\.id)))
+                    }
+                    .padding(.top, DS.Space.snug)
+                }
             }
             Spacer(minLength: 0)
             Toggle("", isOn: $settings.learnFromCorrections)
@@ -184,6 +195,9 @@ struct DictionaryPanel: View {
         .padding(.horizontal, DS.Space.rowPadX)
         .padding(.vertical, DS.Space.rowPadY)
         .background(DS.Color.footer)
+        // Its own line, as `CardFooter` draws one: the last row used to carry it, which put
+        // a divider under the list and none over the footer of an empty one.
+        .overlay(alignment: .top) { CardDivider() }
     }
 }
 
@@ -202,10 +216,15 @@ private struct DictionaryRow: View {
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.inkSecondary)
                 .frame(width: DS.Material.editorFieldWidth, alignment: .leading)
-            Text(entry.write)
-                .font(DS.Font.body)
-                .foregroundStyle(DS.Color.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: DS.Space.snug) {
+                Text(entry.write)
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.ink)
+                // A rule SigmaFlow added from your fixes, told apart from the ones you typed:
+                // one of the four guardrails that make adding without asking bearable.
+                if entry.learnedOn != nil { TagChip(text: "Learned") }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             RowActions(onEdit: onEdit, onDelete: onDelete)
         }
         .padding(.horizontal, DS.Space.rowPadX)

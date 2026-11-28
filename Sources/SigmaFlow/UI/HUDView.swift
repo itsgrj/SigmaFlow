@@ -71,10 +71,14 @@ struct HUDView: View {
                     Eyebrow(statusText, color: DS.Color.ink)
                 }
                 .fixedSize()
-                Readout(text: counterText)
-                    .foregroundStyle(controller.state == .finishing ? DS.Color.dim : DS.Color.inkSecondary)
-                VUMeter(level: controller.level, isActive: controller.state == .listening)
-                    .frame(width: VUMeter.naturalWidth, height: DS.Material.meterDotSize * 2)
+                // A message has no timer and no meter: a stopped 00:00 beside it read as a
+                // recording that never started.
+                if !isMessage {
+                    Readout(text: counterText)
+                        .foregroundStyle(controller.state == .finishing ? DS.Color.dim : DS.Color.inkSecondary)
+                    VUMeter(level: controller.level, isActive: controller.state == .listening)
+                        .frame(width: VUMeter.naturalWidth, height: DS.Material.meterDotSize * 2)
+                }
                 Spacer(minLength: 0)
             }
         }
@@ -97,9 +101,15 @@ struct HUDView: View {
             controller.isWriting ? "Autowrite"
                 : controller.isLatched ? "Locked" : (controller.isPowerHeld ? "Rec in Power mode" : "Rec")
         case .finishing: controller.isWriting ? "Autowrite" : "Writing"
-        case .error: "Error"
+        case .error(let message):
+            controller.notice?.message == message ? controller.notice?.title ?? "Error" : "Error"
         case .idle: ""
         }
+    }
+
+    private var isMessage: Bool {
+        if case .error = controller.state { return true }
+        return false
     }
 
     private var counterText: String {
@@ -168,9 +178,9 @@ struct HUDView: View {
                 } else {
                     WordFlowText(
                         target: controller.shownTranscript,
-                        paced: controller.state == .listening || controller.state == .starting
+                        paced: controller.state == .listening || controller.state == .starting,
+                        ink: controller.state == .finishing ? DS.Color.inkSecondary : DS.Color.ink
                     )
-                    .foregroundStyle(controller.state == .finishing ? DS.Color.inkSecondary : DS.Color.ink)
                 }
             }
         }

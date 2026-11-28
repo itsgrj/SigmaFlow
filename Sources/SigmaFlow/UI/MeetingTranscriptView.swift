@@ -146,10 +146,13 @@ struct MeetingTranscriptView: View {
                     }, onCancel: { isEditing = false })
                 } else {
                     HStack(spacing: DS.Space.snug) {
+                        // Wraps rather than ends in "…": a renamed meeting's title runs long
+                        // beside Ask Claude and Play.
                         Text(meeting.name)
                             .font(DS.Font.title)
                             .foregroundStyle(DS.Color.ink)
                             .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
                         AppButton(title: "", icon: "edit") { isEditing = true }
                             .opacity(isHoveringTitle ? 1 : 0)
                     }
@@ -293,7 +296,7 @@ struct MeetingTranscriptView: View {
             .padding(.vertical, DS.Space.rowPadY)
         } else if shownLines.isEmpty {
             EmptyCardBody("No words in this recording", detail: "SigmaFlow didn\u{2019}t hear anyone speak.")
-            FaintDelete(title: "Delete \(library.noun)", action: onDelete)
+            FaintDelete(title: "Delete \(library.noun)", leading: { PathBar(folder: meeting.folder) }, action: onDelete)
         } else if isSnapshotting {
             lines(Array(shownLines.prefix(DS.Material.snapshotRows * 2)))
         } else {
@@ -339,8 +342,9 @@ struct MeetingTranscriptView: View {
                     .id(index)
                 if index < lines.count - 1 { CardDivider() }
             }
-            // The only way to delete the whole meeting: past its last line.
-            FaintDelete(title: "Delete \(library.noun)", action: onDelete)
+            // The only way to delete the whole meeting: past its last line. Its folder sits at
+            // the left, as every list's does, down to this recording's own.
+            FaintDelete(title: "Delete \(library.noun)", leading: { PathBar(folder: meeting.folder) }, action: onDelete)
         }
     }
 }

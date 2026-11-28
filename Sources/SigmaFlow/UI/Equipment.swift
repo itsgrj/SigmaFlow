@@ -1295,28 +1295,39 @@ struct FaintDelete<Leading: View>: View {
     @ViewBuilder var leading: Leading
     let action: () -> Void
 
-    @State private var isHovering = false
-
     var body: some View {
         HStack {
             leading
             Spacer(minLength: 0)
-            Button(action: action) {
-                HStack(spacing: DS.Space.tight + DS.Space.hair) {
-                    CarbonIcon(name: "trash-can", size: DS.Control.iconSizeTiny)
-                    Text(title).font(DS.Font.micro)
-                }
-                .foregroundStyle(isHovering ? DS.Color.inkSecondary : DS.Color.dim)
-                .opacity(isHovering ? 1 : DS.Material.faintDeleteOpacity)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { isHovering = $0 }
-            .handCursor()
+            FaintDeleteButton(title: title, action: action)
         }
         .padding(.horizontal, DS.Space.rowPadX)
         .padding(.vertical, DS.Space.roomy)
         .overlay(alignment: .top) { CardDivider() }
+    }
+}
+
+/// The faint bin and words on their own, for a footer that has other things in it (the
+/// Dictionary's Delete all learned).
+struct FaintDeleteButton: View {
+    let title: String
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DS.Space.tight + DS.Space.hair) {
+                CarbonIcon(name: "trash-can", size: DS.Control.iconSizeTiny)
+                Text(title).font(DS.Font.micro)
+            }
+            .foregroundStyle(isHovering ? DS.Color.inkSecondary : DS.Color.dim)
+            .opacity(isHovering ? 1 : DS.Material.faintDeleteOpacity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .handCursor()
     }
 }
 

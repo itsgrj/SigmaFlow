@@ -121,8 +121,10 @@ private struct ModelRow: View {
             case .downloading(let fraction):
                 AppButton(title: "", icon: "close") { library.cancelDownload(model) }
                 ProgressLine(fraction: fraction)
-            case .notDownloaded, .failed:
+            case .notDownloaded:
                 AppButton(title: "Download", kind: .secondary, icon: "download") { library.download(model) }
+            case .failed:
+                AppButton(title: "Try again", kind: .secondary, icon: "renew") { library.download(model) }
             }
         }
     }

@@ -15,6 +15,10 @@ struct WordFlowText: View {
     let target: String
     /// Steady drip while listening. False flushes the queue at once (the final text).
     let paced: Bool
+    /// The words' ink. Passed in, not set from outside: each word sets its own colour, and
+    /// a style applied around this view never reached them (the overlay's words stayed
+    /// bright while transcribing).
+    let ink: Color
 
     private struct Word: Identifiable {
         let id: Int
@@ -37,9 +41,10 @@ struct WordFlowText: View {
     /// view), so unpaced, every word is in place and settled. The entrance is for words
     /// arriving, not for words coming back. The HUD never passes it: a batch model's text
     /// lands unpaced and should still drift in.
-    init(target: String, paced: Bool, returning: Bool = false) {
+    init(target: String, paced: Bool, returning: Bool = false, ink: Color = DS.Color.ink) {
         self.target = target
         self.paced = paced
+        self.ink = ink
         let words = target.split(separator: " ").map(String.init)
         let initial = returning && !paced ? words : Array(words.prefix(1))
         _shown = State(initialValue: initial.enumerated().map { Word(id: $0.offset, text: $0.element) })
@@ -54,6 +59,7 @@ struct WordFlowText: View {
                     text: word.text,
                     waitsForRoom: paced && word.id != shown.first?.id,
                     settled: word.id < settledBelow,
+                    ink: ink,
                     gate: $revealGate
                 )
             }
@@ -175,15 +181,17 @@ private struct FlowWord: View {
     let text: String
     let waitsForRoom: Bool
     let settled: Bool
+    let ink: Color
     @Binding var gate: Date
 
     @State private var opensLine = false
     @State private var revealed: Bool
 
-    init(text: String, waitsForRoom: Bool, settled: Bool = false, gate: Binding<Date>) {
+    init(text: String, waitsForRoom: Bool, settled: Bool = false, ink: Color, gate: Binding<Date>) {
         self.text = text
         self.waitsForRoom = waitsForRoom
         self.settled = settled
+        self.ink = ink
         _gate = gate
         _revealed = State(initialValue: settled)
     }
@@ -191,7 +199,7 @@ private struct FlowWord: View {
     var body: some View {
         Text(text)
             .font(DS.Font.body)
-            .foregroundStyle(DS.Color.ink)
+            .foregroundStyle(ink)
             .modifier(BlurFade(progress: revealed ? 0 : 1))
             .onGeometryChange(for: Bool.self) { proxy in
                 proxy.frame(in: .named(Self.space)).minX < 1

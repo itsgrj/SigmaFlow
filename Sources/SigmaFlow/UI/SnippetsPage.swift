@@ -56,7 +56,7 @@ struct SnippetsPage: View {
                 } else {
                     CardScroll {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, snippet in
-                            SnippetRow(snippet: snippet, onEdit: { edit(snippet) }, onDelete: { delete(snippet) })
+                            SnippetRow(snippet: snippet, query: query, onEdit: { edit(snippet) }, onDelete: { delete(snippet) })
                             if index < shown.count - 1 { CardDivider() }
                         }
                     }
@@ -154,17 +154,24 @@ struct SnippetsPage: View {
 
 // MARK: - Row
 
-/// One snippet: the phrase in quotes, the first line of its text, Edit and Delete.
+/// One snippet: the phrase in quotes, one line of its text, Edit and Delete.
 private struct SnippetRow: View {
     let snippet: Snippet
+    let query: String
     let onEdit: () -> Void
     let onDelete: () -> Void
 
-    /// One line of the text, so the list scans; the full text lives in the editor.
+    /// One line of the text, so the list scans; the full text lives in the editor. The
+    /// first line, or while searching, the first line holding the search: a match further
+    /// down used to list the row with nothing on it to say why.
     private var preview: String {
-        snippet.text
-            .split(whereSeparator: \.isNewline)
-            .first.map(String.init) ?? snippet.text
+        let lines = snippet.text.split(whereSeparator: \.isNewline).map(String.init)
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !search.isEmpty, !snippet.trigger.localizedStandardContains(search),
+           let hit = lines.first(where: { $0.localizedStandardContains(search) }) {
+            return hit
+        }
+        return lines.first ?? snippet.text
     }
 
     var body: some View {

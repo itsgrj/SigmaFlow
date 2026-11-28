@@ -380,7 +380,9 @@ enum WindowSnapshots {
                     }
                     continue
                 }
-                if let tab { Settings.shared.openTabs[page] = tab }
+                // A page named without a tab draws its first tab, not whichever one an earlier
+                // run left open (`meetings` drew a transcript after `meetings/transcript`).
+                Settings.shared.openTabs[page] = tab
                 Settings.shared.lastPage = page
                 try? await Task.sleep(for: .seconds(0.8))
                 // The window only lends its scale; a launch that restores no window (the app

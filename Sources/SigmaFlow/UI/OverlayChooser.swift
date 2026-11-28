@@ -330,9 +330,12 @@ private struct OverlayPreviewCard: View {
         } else if frame.words.isEmpty {
             plain(frame.phase == .processing ? "Transcribing" : "Listening", color: DS.Color.inkSecondary)
         } else {
-            WordFlowText(target: frame.words, paced: frame.phase == .recording)
-                .id(frame.run)
-                .foregroundStyle(frame.phase == .processing ? DS.Color.inkSecondary : DS.Color.ink)
+            WordFlowText(
+                target: frame.words,
+                paced: frame.phase == .recording,
+                ink: frame.phase == .processing ? DS.Color.inkSecondary : DS.Color.ink
+            )
+            .id(frame.run)
         }
     }
 

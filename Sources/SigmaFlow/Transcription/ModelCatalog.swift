@@ -33,7 +33,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .parakeetV3:
             "Fast and accurate across European languages."
         case .parakeetUnified:
-            "The most accurate English, with punctuation and capitalization built in."
+            "The most accurate English, punctuation included."
         case .nemotron:
             "Live multilingual transcription. Detects the language on its own."
         case .parakeet110m:

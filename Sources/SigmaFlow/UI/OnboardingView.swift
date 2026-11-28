@@ -96,7 +96,7 @@ struct OnboardingView: View {
                     : "Speak naturally. SigmaFlow writes it for you.") {
             VStack(spacing: DS.Space.base) {
                 KeyboardDrawing(target: keyIndex, lit: isHolding)
-                SpeechField(flow: flow)
+                SpeechField(flow: flow, lines: flow.lines)
                 DoneMark(isDone: flow.talked)
             }
         }
@@ -120,7 +120,7 @@ struct OnboardingView: View {
             VStack(spacing: DS.Space.base) {
                 KeyboardDrawing(target: keyIndex, lit: isHolding)
                 TapDots(controller: controller)
-                SpeechField(flow: flow)
+                SpeechField(flow: flow, lines: flow.handsFreeLines)
                 DoneMark(isDone: flow.talkedHandsFree)
             }
         }
@@ -520,27 +520,27 @@ private struct TapDots: View {
     }
 }
 
-/// Where the talking steps' words land, or a thin line while Parakeet is still arriving.
+/// Where a talking step's words land, or a thin line while Parakeet is still arriving.
+/// The newest dictation only, up to three lines: two kept at two lines each ran past the
+/// field's foot.
 private struct SpeechField: View {
     let flow: FirstOpen
+    let lines: [String]
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if !flow.isModelReady && flow.lines.isEmpty {
+            if !flow.isModelReady && lines.isEmpty {
                 waiting
-            } else {
-                VStack(alignment: .leading, spacing: DS.Space.fieldLabelGap) {
-                    ForEach(Array(flow.lines.enumerated().suffix(2)), id: \.offset) { item in
-                        Text(item.element)
-                            .font(DS.Font.transcript)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(.easeOut(duration: DS.Motion.wordFlow), value: flow.lines.count)
+            } else if let newest = lines.last {
+                Text(newest)
+                    .font(DS.Font.transcript)
+                    .lineLimit(DS.Material.welcomeFieldLines)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(lines.count)
+                    .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: DS.Motion.wordFlow), value: lines.count)
         .padding(.horizontal, DS.Space.roomy)
         .padding(.vertical, DS.Space.base)
         .frame(width: DS.Material.welcomeContentWidth, height: DS.Material.welcomeFieldHeight, alignment: .topLeading)

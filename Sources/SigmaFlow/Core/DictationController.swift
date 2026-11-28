@@ -103,6 +103,10 @@ final class DictationController {
         var note: String? = nil
     }
     private(set) var writing: Writing?
+    /// The overlay's own messages are `.error` states with a title of their own, so they
+    /// don't read as ERROR: "Mic stopped", "Nothing heard". Matched by message, so a later
+    /// real error never borrows a stale title.
+    private(set) var notice: (message: String, title: String)?
     /// The screen as Autowrite read it, for the small picture in the overlay (O6, 4-09):
     /// proof it is looking, and at what. Nil until the screen is in, or without permission.
     private(set) var screenPicture: NSImage?
@@ -778,7 +782,7 @@ final class DictationController {
 
             transcript = ""
             if stoppedByMic {
-                showNotice("The microphone stopped. SigmaFlow typed what it heard until then.")
+                showNotice("The microphone stopped. SigmaFlow typed what it heard until then.", title: "Mic stopped")
             } else {
                 state = .idle
             }
@@ -792,19 +796,20 @@ final class DictationController {
         holdStarted = nil
         releasedAt = nil
         if stoppedByMic {
-            showNotice("The microphone stopped, so nothing was typed. Say it again.")
+            showNotice("The microphone stopped, so nothing was typed. Say it again.", title: "Mic stopped")
         } else if audioSeconds >= Self.emptyNoticeMinimum {
-            showNotice("SigmaFlow didn\u{2019}t hear any words, so nothing was typed.")
+            showNotice("SigmaFlow didn\u{2019}t hear any words, so nothing was typed.", title: "Nothing heard")
         } else {
             state = .idle
             isPreview = false
         }
     }
 
-    /// One of the overlay's own messages, shown as an error for `noticeHold`. Only this
-    /// message is cleared when the time is up, never a later one.
-    private func showNotice(_ message: String) {
+    /// One of the overlay's own messages, shown for `noticeHold` under its own title. Only
+    /// this message is cleared when the time is up, never a later one.
+    private func showNotice(_ message: String, title: String) {
         Log.app.info("overlay: \(message, privacy: .public)")
+        notice = (message, title)
         let shown = State.error(message)
         state = shown
         Task { @MainActor [weak self] in

@@ -35,8 +35,11 @@ final class FirstOpen {
     /// The system's Accessibility prompt was shown once; after that, Allow opens the pane.
     private(set) var accessibilityAsked = false
 
-    /// What was said on the talking steps, oldest first.
+    /// What was said on the talk step, oldest first.
     private(set) var lines: [String] = []
+    /// What was said on the hands-free step. Its own list, so that step's field starts empty
+    /// rather than showing what was said one step back.
+    private(set) var handsFreeLines: [String] = []
     private(set) var newestLine = -1
     private(set) var talked = false
     private(set) var talkedHandsFree = false
@@ -81,6 +84,7 @@ final class FirstOpen {
         self.controller = controller
         step = .welcome
         lines = []
+        handsFreeLines = []
         newestLine = -1
         talked = false
         talkedHandsFree = false
@@ -96,6 +100,9 @@ final class FirstOpen {
             lines = ["Remind me to send the deck to Priya before Friday, and ask her about the budget."]
             newestLine = 0
             talked = true
+        }
+        if step == .handsFree {
+            handsFreeLines = ["Draft a note to the team: the launch review moves to Thursday afternoon, same room."]
         }
     }
 
@@ -218,8 +225,12 @@ final class FirstOpen {
     /// A dictation landed. Only the talking steps keep it.
     func landed(_ landing: DictationController.Landing) {
         guard step == .talk || step == .handsFree else { return }
-        lines.append(landing.text)
-        newestLine = lines.count - 1
+        if step == .handsFree {
+            handsFreeLines.append(landing.text)
+        } else {
+            lines.append(landing.text)
+            newestLine = lines.count - 1
+        }
         talked = true
         if landing.handsFree { talkedHandsFree = true }
     }

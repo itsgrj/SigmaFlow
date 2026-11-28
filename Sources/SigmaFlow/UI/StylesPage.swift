@@ -336,7 +336,7 @@ private struct EngineChooser: View {
         ) { Keychain.anthropicKey = $0 }
         CardDivider()
         engineRow(
-            .openRouter, name: "OpenRouter, free models",
+            .openRouter, name: "OpenRouter",
             blurb: "Your own OpenRouter key, free models only. Quality varies by model.",
             key: $openRouterKey, prompt: "Paste your OpenRouter API key"
         ) { Keychain.openRouterKey = $0 }

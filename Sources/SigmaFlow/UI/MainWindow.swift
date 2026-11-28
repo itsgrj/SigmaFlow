@@ -149,7 +149,7 @@ struct MainWindow: View {
 
     /// The version, or a downloaded one waiting to be put in place (docs/mockups/
     /// app-updates.html, 02): "1.1.0 is ready" and Restart, in the same faint ink. Restart
-    /// pressed while something still runs says it will restart once that is done.
+    /// pressed while something still runs says After this: it restarts once that is done.
     @ViewBuilder
     private var versionLine: some View {
         let updates = Updates.shared
@@ -158,7 +158,7 @@ struct MainWindow: View {
                 Text("\(ready) is ready")
                 Spacer(minLength: 0)
                 if updates.restartWanted {
-                    Text("Restarts when you\u{2019}re done")
+                    Text("After this")
                 } else {
                     Button("Restart") { updates.requestRestart() }
                         .buttonStyle(.plain)

@@ -312,6 +312,8 @@ enum DS {
         static let welcomeRowsWidth: CGFloat = 470
         static let welcomeLineMeasure: CGFloat = 600
         static let welcomeFieldHeight: CGFloat = 96
+        /// Lines of the newest dictation the speech field shows before it trims the rest.
+        static let welcomeFieldLines = 3
         /// The two tiles on the Meetings step: record one, drop one.
         static let welcomeTileHeight: CGFloat = 150
         static let welcomeStepDot: CGFloat = 6

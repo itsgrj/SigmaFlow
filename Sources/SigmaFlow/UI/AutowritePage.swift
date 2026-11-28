@@ -88,8 +88,11 @@ struct AutowritePage: View {
                     title: didSave ? "Saved" : "Save",
                     kind: .secondary,
                     icon: didSave ? "checkmark" : nil,
-                    isEnabled: draft != settings.autowriteInstructions
+                    // Saved shows at full ink: drawn disabled it read as greyed out, the
+                    // opposite of "it is kept". A click on it does nothing.
+                    isEnabled: didSave || draft != settings.autowriteInstructions
                 ) {
+                    guard draft != settings.autowriteInstructions else { return }
                     settings.autowriteInstructions = draft
                     didSave = true
                     Task { @MainActor in
@@ -103,6 +106,7 @@ struct AutowritePage: View {
         }
         .frame(maxHeight: .infinity)
         .onAppear { draft = settings.autowriteInstructions }
+        .onChange(of: draft) { didSave = false }
         // An import replaces what is saved; it replaces the box too unless you're mid-edit.
         .onChange(of: settings.autowriteInstructions) { old, new in
             if draft == old { draft = new }
