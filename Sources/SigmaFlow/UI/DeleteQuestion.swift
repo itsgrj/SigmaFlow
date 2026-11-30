@@ -1,3 +1,4 @@
+import SigmaFlowDictionary
 import SwiftUI
 
 /// What a delete is about to take, waiting for the user's answer.
@@ -8,6 +9,8 @@ struct DeleteQuestion: Identifiable {
         case picture(Meeting, path: String, time: Double, isScreenshot: Bool)
         /// Dictations from the Transcriptions page.
         case transcriptions([DictationRun])
+        /// Every learned rule, from the Dictionary's Delete all learned.
+        case learned([DictionaryEntry])
     }
 
     let id = UUID()
@@ -73,6 +76,8 @@ struct DeleteQuestionView: View {
             isScreenshot ? "Delete this screenshot?" : "Delete this photo?"
         case .transcriptions(let runs):
             runs.count == 1 ? "Delete this \(noun)?" : "Delete \(runs.count.formatted()) \(noun)s?"
+        case .learned(let entries):
+            entries.count == 1 ? "Delete this learned word?" : "Delete all \(entries.count.formatted()) learned words?"
         }
     }
 
@@ -97,6 +102,16 @@ struct DeleteQuestionView: View {
                     Text(run.text).lineLimit(1).truncationMode(.tail)
                 }
                 if runs.count > limit { Text("and \((runs.count - limit).formatted()) more") }
+            }
+            .font(DS.Font.mono)
+            .foregroundStyle(DS.Color.inkSecondary)
+        case .learned(let entries):
+            let limit = DS.Material.questionNames
+            VStack(alignment: .leading, spacing: DS.Space.tight) {
+                ForEach(entries.prefix(limit), id: \.id) { entry in
+                    Text(entry.write).lineLimit(1).truncationMode(.tail)
+                }
+                if entries.count > limit { Text("and \((entries.count - limit).formatted()) more") }
             }
             .font(DS.Font.mono)
             .foregroundStyle(DS.Color.inkSecondary)

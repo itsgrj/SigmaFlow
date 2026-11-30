@@ -155,7 +155,7 @@ struct MeetingsPage: View {
             if let openID, meetings.contains(where: { $0.id == openID }) { self.openID = nil }
         case .picture(let meeting, let path, _, _):
             library.deletePicture(path, of: meeting)
-        case .transcriptions:
+        case .transcriptions, .learned:
             break
         }
     }

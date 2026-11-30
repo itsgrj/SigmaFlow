@@ -22,6 +22,8 @@ struct DictionaryPanel: View {
     @State private var editingID: UUID?
     /// Set by Add word; the editor also shows while a rule is being edited.
     @State private var isAdding = false
+    /// Delete all learned, waiting for its answer.
+    @State private var question: DeleteQuestion?
     @FocusState private var focusedField: Field?
     @Environment(\.isSnapshotting) private var isSnapshotting
 
@@ -65,7 +67,22 @@ struct DictionaryPanel: View {
                 learningFooter
             }
         }
-        .onExitCommand { if isEditorOpen { clear() } }
+        .overlay {
+            if let question {
+                DeleteQuestionView(
+                    question: question, noun: "learned word",
+                    onCancel: { self.question = nil },
+                    onDelete: { answer(question) })
+            }
+        }
+        .onExitCommand { if isEditorOpen && question == nil { clear() } }
+    }
+
+    private func answer(_ question: DeleteQuestion) {
+        self.question = nil
+        guard case .learned(let chosen) = question.subject else { return }
+        if let editingID, chosen.contains(where: { $0.id == editingID }) { clear() }
+        withAnimation(DS.Motion.panel) { store.deleteUndoably(ids: Set(chosen.map(\.id))) }
     }
 
     private var countLabel: String {
@@ -173,14 +190,23 @@ struct DictionaryPanel: View {
                     .foregroundStyle(DS.Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: DS.Space.measureFooter, alignment: .leading)
-                // Every learned rule gone in one click, the guardrail for when learning got
-                // it wrong more than once. Faint, like every delete; there only while there
-                // is something learned to delete.
+                // Every learned rule gone at once, the guardrail for when learning got it
+                // wrong more than once. Faint, like every delete; there only while there is
+                // something learned to delete. It stops at the delete question, then offers
+                // Undo for `DS.Motion.undoHold`, as Meetings does.
                 let learned = store.entries.filter { $0.learnedOn != nil }
-                if !learned.isEmpty {
+                if let deleted = store.lastDeleted {
+                    let count = deleted.removed.count
+                    HStack(spacing: DS.Space.base) {
+                        Text("\(count.formatted()) learned word\(count == 1 ? "" : "s") deleted")
+                            .font(DS.Font.caption)
+                            .foregroundStyle(DS.Color.inkSecondary)
+                        AppButton(title: "Undo", kind: .secondary) { store.undoDelete() }
+                    }
+                    .padding(.top, DS.Space.snug)
+                } else if !learned.isEmpty {
                     FaintDeleteButton(title: "Delete all learned (\(learned.count.formatted()))") {
-                        if let editingID, learned.contains(where: { $0.id == editingID }) { clear() }
-                        store.delete(ids: Set(learned.map(\.id)))
+                        question = DeleteQuestion(subject: .learned(learned))
                     }
                     .padding(.top, DS.Space.snug)
                 }

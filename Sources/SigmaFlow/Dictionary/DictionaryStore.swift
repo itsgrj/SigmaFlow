@@ -70,6 +70,44 @@ final class DictionaryStore {
         save()
     }
 
+    /// What Delete all learned took, each rule with the place it held, kept for
+    /// `DS.Motion.undoHold` so Undo can put them back where they were, as on Meetings.
+    private(set) var lastDeleted: Deleted?
+
+    struct Deleted: Identifiable {
+        let id = UUID()
+        let removed: [(index: Int, entry: DictionaryEntry)]
+    }
+
+    /// Deletes these rules and offers Undo for `DS.Motion.undoHold`.
+    func deleteUndoably(ids: Set<UUID>) {
+        let removed = entries.enumerated()
+            .filter { ids.contains($0.element.id) }
+            .map { (index: $0.offset, entry: $0.element) }
+        guard !removed.isEmpty else { return }
+        delete(ids: ids)
+        let deleted = Deleted(removed: removed)
+        lastDeleted = deleted
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(DS.Motion.undoHold))
+            if lastDeleted?.id == deleted.id { lastDeleted = nil }
+        }
+    }
+
+    /// Puts the last deleted rules back in their old places. One already back (the file
+    /// edited by hand meanwhile, or learned again) is not added twice.
+    func undoDelete() {
+        guard let deleted = lastDeleted else { return }
+        lastDeleted = nil
+        let key = { (e: DictionaryEntry) in "\(e.hear.lowercased())\u{1F}\(e.write.lowercased())" }
+        var present = Set(entries.map(key))
+        for (index, entry) in deleted.removed where !present.contains(key(entry)) {
+            entries.insert(entry, at: min(index, entries.count))
+            present.insert(key(entry))
+        }
+        save()
+    }
+
     /// Replaces everything, used by import.
     func replaceAll(_ new: [DictionaryEntry]) {
         entries = new

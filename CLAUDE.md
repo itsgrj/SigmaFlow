@@ -119,7 +119,10 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   "The HUD"). Silence is yes, and that is bearable only because four guardrails hold: the
   bar freezes while the pointer is on the card, the added rule shows ADDED with an Undo for
   two seconds, learned rules carry the LEARNED tag in the Dictionary, and Delete all learned
-  (faint, under the Dictionary's learning switch, only while there are any) is one click. Do not remove any of the four. If repeated undoing shows up, the default is
+  (faint, under the Dictionary's learning switch, only while there are any) clears them in
+  one go. Since 30 Nov 2026 (Gokul: "it would have been a disaster") it stops at
+  `DeleteQuestionView` and then offers Undo in that footer for `DS.Motion.undoHold`, as
+  Meetings does, putting each rule back in its old place. Do not remove any of the four. If repeated undoing shows up, the default is
   wrong, not the timer. Both clocks, the bar and the expiry, are one piece of state on the
   notice's model so the card never flips while the bar shows time left.
 - **The saved transcript follows the user's edits** (17 Oct 2026, Gokul: "capture the

@@ -7,8 +7,10 @@ stays frozen as history.
 - File: "SigmaFlow for Mac", id `01M8F5H1CS0853NZ8EJ8X0NE3P`,
   <https://app.paper.design/file/01M8F5H1CS0853NZ8EJ8X0NE3P>
 - Where: team SIGMA, folder Projects › SigmaFlow. Beside it: an Archive folder (retired files,
-  never deleted). Two more files are planned: "SigmaFlow Website" (from `site/`) and
-  "SigmaFlow Explorations" (ideas not built yet, one page per idea, dated).
+  never deleted) and "SigmaFlow Explorations" (`01M8MWXH1ABKWZQBPGF60QNKNH`, made 30 Nov 2026:
+  ideas not built yet, one page per idea, dated; it carries a copy of the `DS` tokens it uses,
+  since masters cannot be cloned across files). One more file is planned: "SigmaFlow Website"
+  (from `site/`).
 - Built fresh from the code and the app's own renders, not imported from Figma: Paper detaches
   components and variables on paste and drops glass, and the Figma file had been drawn by a
   beginner. Gokul asked for the standard an experienced design team would set.
@@ -118,3 +120,6 @@ Square since 28 Nov 2026.
   line reads After this; Autowrite's Saved is at full ink; the hands-free steps show only
   their own dictation; transcripts end with the recording's path beside Delete; the Styles
   chooser says OpenRouter.
+- 30 Nov 2026: Delete all learned asks first ("Delete all 65 learned words?", the delete
+  question) and the Dictionary footer then reads "65 learned words deleted" with Undo for
+  six seconds, as Meetings does. Built in the app first; not drawn here yet.
