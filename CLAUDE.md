@@ -119,7 +119,7 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   "The HUD"). Silence is yes, and that is bearable only because four guardrails hold: the
   bar freezes while the pointer is on the card, the added rule shows ADDED with an Undo for
   two seconds, learned rules carry the LEARNED tag in the Dictionary, and Delete all learned
-  (faint, under the Dictionary's learning switch, only while there are any) clears them in
+  (faint, at the Dictionary card's foot on the right like every page's delete, only while there are any) clears them in
   one go. Since 30 Nov 2026 (Gokul: "it would have been a disaster") it stops at
   `DeleteQuestionView` and then offers Undo in that footer for `DS.Motion.undoHold`, as
   Meetings does, putting each rule back in its old place. Do not remove any of the four. If repeated undoing shows up, the default is
@@ -1129,7 +1129,7 @@ Where things moved on 10 Oct 2026: the rewrite engine and its key are on the Sty
 (Custom styles tab), the learning switch is in the Dictionary footer, cleanup is one popup
 in Settings, and Settings has three tabs (Dictation, Connections, Your data). Nothing shows
 a toast or an engineering fact. Learned rules do carry the LEARNED tag, with Delete all
-learned under the learning switch (28 Nov 2026): the guardrails above and pick 08 of the
+learned at the card's foot on the right (28 Nov 2026, moved there from under the switch on 30 Nov): the guardrails above and pick 08 of the
 browser autocorrect mockup asked for both, and the page had drawn neither. Since 13 Oct 2026 Your data opens with the
 SigmaFlow folder card (the path opens Finder, Change re-points it); its old "Show the folder"
 button, which opened the hidden Application Support folder, is gone.

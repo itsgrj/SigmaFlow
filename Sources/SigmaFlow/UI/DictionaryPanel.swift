@@ -65,6 +65,7 @@ struct DictionaryPanel: View {
                 }
             } footer: {
                 learningFooter
+                deleteFooter
             }
         }
         .overlay {
@@ -190,26 +191,6 @@ struct DictionaryPanel: View {
                     .foregroundStyle(DS.Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: DS.Space.measureFooter, alignment: .leading)
-                // Every learned rule gone at once, the guardrail for when learning got it
-                // wrong more than once. Faint, like every delete; there only while there is
-                // something learned to delete. It stops at the delete question, then offers
-                // Undo for `DS.Motion.undoHold`, as Meetings does.
-                let learned = store.entries.filter { $0.learnedOn != nil }
-                if let deleted = store.lastDeleted {
-                    let count = deleted.removed.count
-                    HStack(spacing: DS.Space.base) {
-                        Text("\(count.formatted()) learned word\(count == 1 ? "" : "s") deleted")
-                            .font(DS.Font.caption)
-                            .foregroundStyle(DS.Color.inkSecondary)
-                        AppButton(title: "Undo", kind: .secondary) { store.undoDelete() }
-                    }
-                    .padding(.top, DS.Space.snug)
-                } else if !learned.isEmpty {
-                    FaintDeleteButton(title: "Delete all learned (\(learned.count.formatted()))") {
-                        question = DeleteQuestion(subject: .learned(learned))
-                    }
-                    .padding(.top, DS.Space.snug)
-                }
             }
             Spacer(minLength: 0)
             Toggle("", isOn: $settings.learnFromCorrections)
@@ -224,6 +205,26 @@ struct DictionaryPanel: View {
         // Its own line, as `CardFooter` draws one: the last row used to carry it, which put
         // a divider under the list and none over the footer of an empty one.
         .overlay(alignment: .top) { CardDivider() }
+    }
+
+    /// Every learned rule gone at once, the guardrail for when learning got it wrong more
+    /// than once. Faint, at the card's foot on the right, where every other page keeps its
+    /// delete (Gokul, 30 Nov 2026); there only while there is something learned to delete.
+    /// It stops at the delete question, then offers Undo for `DS.Motion.undoHold`, as
+    /// Meetings does.
+    @ViewBuilder
+    private var deleteFooter: some View {
+        let learned = store.entries.filter { $0.learnedOn != nil }
+        if let deleted = store.lastDeleted {
+            let count = deleted.removed.count
+            CardFooter(hint: "\(count.formatted()) learned word\(count == 1 ? "" : "s") deleted") {
+                AppButton(title: "Undo", kind: .secondary) { store.undoDelete() }
+            }
+        } else if !learned.isEmpty {
+            FaintDelete(title: "Delete all learned (\(learned.count.formatted()))") {
+                question = DeleteQuestion(subject: .learned(learned))
+            }
+        }
     }
 }
 
