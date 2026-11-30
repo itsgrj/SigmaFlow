@@ -349,7 +349,16 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   picture's is a faint bin on its hover view, which waits `DS.Motion.peekLinger` for the
   pointer. Nothing on rows, nothing near Play. Every delete stops at `DeleteQuestionView`
   (centred, Cancel is default for Return and Esc, Delete live after `deleteArm`). Files go
-  to the Mac's Trash and Undo shows for `undoHold`; the UI never says "Trash". A picture's
+  to the Mac's Trash and Undo shows for `undoHold`. **The question says what leaves the
+  Mac** (30 Nov 2026, Gokul: people don't know deleting here deletes the files there;
+  Paper, SigmaFlow Explorations, "Delete question", option 3): what goes on the left (the
+  pictures, a recording's icon, a stack, a quoted dictation, the words), and on the right
+  what happens, a chip per kind of file with its size, the folder's path and the total.
+  It says "Trash" since that day (reversing 16 Oct). Dictations and learned words are lines
+  inside a file, so it says they don't go to the Trash and that Undo is the way back; the
+  Dictionary's names `dictionary.txt` in Application Support on purpose (Gokul: full
+  transparency). `DeleteFacts` works it out from the disk when the question opens; draw it
+  with `--pages question/meeting` (meetings, conversation, picture, dictations, learned). A picture's
   delete edits only its mark out of the .md (`MeetingLibrary.removing`). A deleted meeting's
   voiceprints are set aside and restored by Undo.
 - **Automatic titles** (16 Oct 2026, Gokul: apply it, four to six words).

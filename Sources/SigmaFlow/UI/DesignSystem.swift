@@ -275,13 +275,18 @@ enum DS {
         static let peekDeleteRest: Double = 0.55
         /// Every other delete: faint text at the very end of a list or a transcript.
         static let faintDeleteOpacity: Double = 0.75
-        /// The delete question: its width, the picture it shows, and how many names it lists
-        /// before "and 3 more".
-        static let questionWidth: CGFloat = 360
+        /// The delete question (30 Nov 2026, Explorations "Delete question", option 3): what
+        /// goes on the left, what happens to it on the right. Its width, the left column,
+        /// the picture there, the side column of a conversation's photos, how many names or
+        /// words it lists before "and 3 more", and how many lines of a dictation it quotes.
+        static let questionWidth: CGFloat = 580
+        static let questionPreviewWidth: CGFloat = 200
         static let questionPad: CGFloat = 20
         static let questionThumbWidth: CGFloat = 160
         static let questionThumbHeight: CGFloat = 100
-        static let questionNames: Int = 4
+        static let questionSideThumb: CGFloat = 52
+        static let questionNames: Int = 3
+        static let questionQuoteLines: Int = 5
         /// Ask Claude (docs/mockups/ask-claude.html, 1B 4C; Figma 3.21 and 3.24): the bar
         /// along the foot of Meetings and Conversations until Claude has SigmaFlow, and the
         /// questions under Ask Claude on a transcript.

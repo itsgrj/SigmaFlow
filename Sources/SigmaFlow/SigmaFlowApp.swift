@@ -380,6 +380,18 @@ enum WindowSnapshots {
                     }
                     continue
                 }
+                // `--pages question/meeting` (meetings, conversation, picture, dictations,
+                // learned): the delete question over the page it is asked on, with the first
+                // of each from the folder being read.
+                var question: (DeleteQuestion, noun: String)?
+                var page = page, tab = tab
+                let asking = page == "question" ? (tab ?? "meeting") : nil
+                if page == "question" {
+                    guard let asked = deleteQuestion(tab ?? "meeting") else { continue }
+                    question = (DeleteQuestion(subject: asked.subject), asked.noun)
+                    page = asked.page
+                    tab = nil
+                }
                 // A page named without a tab draws its first tab, not whichever one an earlier
                 // run left open (`meetings` drew a transcript after `meetings/transcript`).
                 Settings.shared.openTabs[page] = tab
@@ -389,12 +401,21 @@ enum WindowSnapshots {
                 // was last quit with it closed) still draws, at the screen's scale.
                 let window = NSApp.windows.first(where: { $0.contentView != nil && $0.frame.width > 600 })
                 let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-                let name = tab.map { "\(page)-\($0)" } ?? page
+                var name = tab.map { "\(page)-\($0)" } ?? page
+                if let asking { name = "question-\(asking)" }
                 let file = directory.appendingPathComponent("\(name).png")
                 // SwiftUI's own offscreen renderer draws the whole hierarchy at the window's
                 // size, dark, at 2x. Vibrancy views draw nothing here; everything else does.
                 let renderer = ImageRenderer(
                     content: MainWindow(controller: controller)
+                        .overlay {
+                            if let question {
+                                HStack(spacing: 0) {
+                                    Color.clear.frame(width: DS.Material.sidebarWidth)
+                                    DeleteQuestionView(question: question.0, noun: question.noun, onCancel: {}, onDelete: {})
+                                }
+                            }
+                        }
                         .frame(width: size.width, height: size.height)
                         .environment(\.colorScheme, .dark)
                         .environment(\.isSnapshotting, true)
@@ -407,6 +428,31 @@ enum WindowSnapshots {
                 }
             }
             NSApp.terminate(nil)
+        }
+    }
+
+    /// What `--pages question/<kind>` asks about, and the page it is asked on.
+    private static func deleteQuestion(_ kind: String) -> (subject: DeleteQuestion.Subject, noun: String, page: String)? {
+        let meetings = MeetingLibrary.shared.meetings
+        let conversations = MeetingLibrary.conversations.meetings
+        switch kind {
+        case "meetings":
+            return meetings.count > 1 ? (.meetings(Array(meetings.prefix(3))), "meeting", "meetings") : nil
+        case "conversation":
+            return conversations.first.map { (.meetings([$0]), "conversation", "conversations") }
+        case "picture":
+            guard let meeting = conversations.first(where: { !$0.photos.isEmpty }),
+                  let photo = meeting.photos.first else { return nil }
+            return (.picture(meeting, path: "Photos/\(photo.lastPathComponent)", time: 30, isScreenshot: false),
+                    "conversation", "conversations")
+        case "dictations":
+            let runs = Array(RunStore.shared.runs.suffix(4))
+            return runs.isEmpty ? nil : (.transcriptions(runs), "dictation", "transcriptions")
+        case "learned":
+            let learned = DictionaryStore.shared.entries.filter { $0.learnedOn != nil }
+            return learned.isEmpty ? nil : (.learned(learned), "learned word", "dictionary")
+        default:
+            return meetings.first.map { (.meetings([$0]), "meeting", "meetings") }
         }
     }
 }
