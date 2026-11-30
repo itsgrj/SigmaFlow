@@ -1,0 +1,79 @@
+/* The recordings tab (Paper Explorations, "Browser extension version 1", Recordings tab /
+   Meetings, Transcript playing, Dictations): SigmaFlow's window, in the browser. */
+html, body { height: 100%; }
+body { background: #000 url("images/painting.jpg") center / cover fixed no-repeat; }
+body::before { content: ""; position: fixed; inset: 0; background: var(--scrim); pointer-events: none; }
+.grow { flex: 1; min-width: 0; }
+.window { position: relative; display: flex; height: 100%; }
+
+.sidebar { width: 220px; flex: 0 0 220px; background: var(--rail); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding-bottom: 20px; backdrop-filter: blur(30px); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 26px 20px 20px; font-size: 28px; line-height: 36px; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); }
+nav { display: flex; flex-direction: column; gap: 8px; padding: 0 10px; }
+.nav-item { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: var(--radius-control); color: var(--ink2); cursor: pointer; font-size: 14px; }
+.nav-item:hover { background: var(--hover); }
+.nav-item.on { background: var(--selected); color: var(--ink); }
+.link { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; color: var(--dim); font-size: 13px; text-align: left; }
+.link:hover { color: var(--ink); }
+.sidebar .foot { padding: 0 20px; }
+
+.content { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 28px 28px; gap: 28px; overflow: hidden; }
+.page-head { display: flex; align-items: flex-start; gap: 24px; flex: 0 0 auto; }
+.page-head h1 { margin: 0; font-weight: 400; font-size: 22px; line-height: 29px; }
+.page-head .sub { margin-top: 8px; font-size: 14px; line-height: 18px; color: var(--ink2); max-width: 620px; }
+.page-head .actions { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.press { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); }
+.chip { font-family: var(--mono); font-size: 11px; line-height: 14px; padding: 2px 5px; border: 1px solid var(--border-strong); border-radius: var(--radius-chip); color: var(--ink); }
+
+.toolbar { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+.search { display: flex; align-items: center; gap: 8px; width: 360px; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); background: var(--control); border-radius: var(--radius-control); color: var(--ink2); }
+.search input { flex: 1; border: 0; outline: 0; background: none; color: var(--ink); font: 14px var(--pixel); }
+.search input::placeholder { color: #878787; }
+.count { margin-left: auto; font-size: 14px; color: var(--ink2); }
+
+.card { background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius-card); display: flex; flex-direction: column; min-height: 0; backdrop-filter: blur(20px); }
+.card.fill { flex: 1; }
+.card .scroller { flex: 1; min-height: 0; overflow: auto; }
+.month { padding: 20px 16px 8px; }
+.item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.item:hover { background: var(--hover); }
+.item .name { font-size: 16px; line-height: 21px; }
+.item .from { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); font-size: 14px; }
+.item .open { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+.item .busy { margin-left: auto; font-size: 13px; color: var(--dim); white-space: nowrap; }
+.moment { display: flex; gap: 12px; padding: 8px 16px 8px 40px; cursor: pointer; border-bottom: 1px solid var(--border); }
+.moment:hover { background: var(--hover); }
+.moment .t { font-family: var(--mono); font-size: 11px; color: var(--dim); width: 44px; flex: 0 0 44px; padding-top: 2px; }
+.moment .words { font-size: 14px; line-height: 19px; color: var(--ink2); }
+.more { padding: 8px 16px 8px 40px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--border); }
+.pathbar { display: flex; gap: 8px; padding: 12px 16px; font-family: var(--mono); font-size: 11px; color: var(--dim); border-top: 1px solid var(--border); background: var(--footer); flex: 0 0 auto; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.card .empty { padding: 48px 16px; text-align: center; }
+
+/* Transcript */
+.back { display: inline-flex; align-items: center; gap: 8px; }
+.meta-line { margin-top: 8px; font-size: 14px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.speakers { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.speakers span { font-size: 13px; color: var(--ink2); padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-chip); }
+.transcript { display: flex; gap: 16px; flex: 1; min-height: 0; }
+.video-col { width: 420px; flex: 0 0 420px; }
+.video-col video { width: 100%; border-radius: var(--radius-card); border: 1px solid var(--border); background: #000; display: block; }
+.tline { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; align-items: baseline; }
+.tline:hover { background: var(--hover); }
+.tline.now { background: var(--selected); }
+.tline .t { width: 56px; flex: 0 0 56px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.tline .words { flex: 1; min-width: 0; font-size: 15px; line-height: 21px; }
+.tline .who { color: var(--ink2); }
+.tline .pics { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tline .pics img { height: 72px; border-radius: 4px; border: 1px solid var(--border); }
+.tline .shot img { max-width: 100%; max-height: 260px; border-radius: 4px; border: 1px solid var(--border); }
+
+/* Dictations */
+.day { padding: 20px 16px 8px; }
+.dictation { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); align-items: baseline; }
+.dictation:hover { background: var(--hover); }
+.dictation .t { width: 64px; flex: 0 0 64px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.dictation .words { flex: 1; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.dictation .copy { visibility: hidden; }
+.dictation:hover .copy { visibility: visible; }
+
+.note { color: var(--ink2); font-size: 14px; line-height: 18px; }

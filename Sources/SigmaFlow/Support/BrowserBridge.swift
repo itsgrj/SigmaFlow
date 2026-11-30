@@ -120,6 +120,7 @@ final class BrowserBridge {
         }
         if FileManager.default.fileExists(atPath: Self.extensionFolder.path) { copyExtension() }
         TypingFixes.warm()
+        BrowserRecordings.shared.start()
     }
 
     func isAdded(_ browser: KnownBrowser) -> Bool {
@@ -127,6 +128,30 @@ final class BrowserBridge {
     }
 
     func isConnected(_ browser: KnownBrowser) -> Bool { connected.contains(browser.id) }
+
+    /// Any browser's extension is connected.
+    var hasPeers: Bool { !connected.isEmpty }
+
+    func connectedBrowser(bundleID: String) -> KnownBrowser? {
+        guard let browser = KnownBrowser.with(bundleID: bundleID), connected.contains(browser.id) else { return nil }
+        return browser
+    }
+
+    /// To every connected extension (Support/BrowserRecordings.swift's status and lines).
+    func broadcast(_ data: Data) {
+        for (connection, id) in peers where connected.contains(id) { server.send(data, to: connection) }
+    }
+
+    func reply(_ message: [String: Any], to connection: Int) {
+        guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        server.send(data, to: connection)
+    }
+
+    /// Which call site this browser's call is on, and whether its popup says to record it
+    /// at once or not to ask (BrowserRecordings.answer).
+    func askCall(_ browser: KnownBrowser) async -> [String: Any]? {
+        await ask(browser, ["type": "call.which"], id: UUID().uuidString, wait: .seconds(1))?.1
+    }
 
     /// The browser in front, when its extension is connected.
     func connectedBrowser(_ app: NSRunningApplication?) -> KnownBrowser? {
@@ -328,8 +353,9 @@ final class BrowserBridge {
             Log.app.info("browser: extension \(version, privacy: .public) connected in \(id, privacy: .public)")
             sendSettings(to: connection)
             reloadIfOlder(version, connection: connection, browser: id)
+            BrowserRecordings.shared.greet()
         case "openApp":
-            openConnections()
+            openConnections(page: message["page"] as? String)
         case "spell.check":
             // The word just typed and the words before it; the answer goes back at once,
             // with or without a fix. Neither is kept or logged.
@@ -345,7 +371,9 @@ final class BrowserBridge {
             // The toolbar card's switch (pick 06): the same value as Settings, Connections.
             if let on = message["fixSpelling"] as? Bool { Settings.shared.fixSpellingAsYouType = on }
         default:
-            break
+            // Recording from the browser and the recordings tab.
+            guard peers[connection] != nil else { return }
+            BrowserRecordings.shared.received(message, from: connection)
         }
     }
 
@@ -395,10 +423,15 @@ final class BrowserBridge {
         if !peers.values.contains(id) { connected.remove(id) }
     }
 
-    /// The toolbar card's Open SigmaFlow: the main window on Settings, Connections.
-    private func openConnections() {
-        Settings.shared.openTabs["settings"] = SettingsPage.Tab.connections.rawValue
-        Settings.shared.lastPage = MainWindow.Section.settings.rawValue
+    /// The toolbar card's Open SigmaFlow: the main window on Settings, Connections. From the
+    /// recordings tab, on the page it was showing (Meetings, Conversations, Dictations).
+    private func openConnections(page: String? = nil) {
+        if let page, let section = MainWindow.Section(rawValue: page) {
+            Settings.shared.lastPage = section.rawValue
+        } else {
+            Settings.shared.openTabs["settings"] = SettingsPage.Tab.connections.rawValue
+            Settings.shared.lastPage = MainWindow.Section.settings.rawValue
+        }
         NSApp.activate()
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             window.makeKeyAndOrderFront(nil)

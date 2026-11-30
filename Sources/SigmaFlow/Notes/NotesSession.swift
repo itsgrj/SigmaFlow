@@ -77,13 +77,15 @@ final class NotesSession {
         if isOpen { stop() } else { start() }
     }
 
-    func start() {
+    /// `showPanel` false: started from the browser extension, whose side panel shows the
+    /// lines, so the card on the desktop would be a second copy of them.
+    func start(showPanel: Bool = true) {
         guard !isOpen else { return }
         // One recording at a time: a meeting already has the microphone and the folder.
         guard !MeetingSession.shared.isRecording, !MeetingLibrary.shared.isFolderMissing else { return }
         guard Permissions.hasMicrophone else {
             Task { @MainActor in
-                if await Permissions.requestMicrophone() { self.start() }
+                if await Permissions.requestMicrophone() { self.start(showPanel: showPanel) }
             }
             return
         }
@@ -170,9 +172,11 @@ final class NotesSession {
             }
         }
 
-        let panel = NotesPanel(session: self)
-        self.panel = panel
-        panel.present()
+        if showPanel {
+            let panel = NotesPanel(session: self)
+            self.panel = panel
+            panel.present()
+        }
         Log.meetings.info("notes started")
     }
 

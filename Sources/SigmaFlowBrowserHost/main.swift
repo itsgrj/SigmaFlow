@@ -143,7 +143,18 @@ final class Relay: @unchecked Sendable {
     func toApp(_ payload: Data) {
         appLock.lock()
         defer { appLock.unlock() }
-        guard app >= 0 else { return }
+        guard app >= 0 else {
+            // The popup's Open SigmaFlow while SigmaFlow isn't running: start it. The only
+            // frame this helper reads itself (Paper Explorations, Popup / SigmaFlow not open).
+            if payload.count < 256, let message = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
+               message["type"] as? String == "launch" {
+                let open = Process()
+                open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                open.arguments = ["-b", "com.grj.sigmaflow"]
+                try? open.run()
+            }
+            return
+        }
         _ = writeAll(app, frame(payload))
     }
 

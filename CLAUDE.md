@@ -442,7 +442,7 @@ picks A A A B):
   in front. Until 19 Oct 2026 browsers matched by the helper's own label, case-sensitively,
   and Dia (`company.thebrowser.browser.helper`, lowercase b) never asked once. A call ends
   when its app has let go of the mic for 5 s. `CallPrompter` shows `CallPromptPanel` above
-  the Dock: SigmaFlow's icon, "Record this meeting?", With video / Sound only (no Not now
+  the Dock: SigmaFlow's icon, "Record this meeting?", With video / Audio only (no Not now
   since 5 Nov 2026; it goes unanswered after 20 s, see Video below). It stops a
   recording it started when that call ends; a recording started by hand never auto-stops.
   `Settings.askToRecordCalls`, on by default, on the Dictation tab.
@@ -490,11 +490,11 @@ picks A A A B):
 heard.
 
 - **Asked on the call card, and nowhere else.** Its two buttons are the answer, With video and
-  Sound only; there is no Not now (Gokul: two choices, never a third button to close it). A
+  Audio only (called Sound only until 30 Nov 2026); there is no Not now (Gokul: two choices, never a third button to close it). A
   2 px line along its foot runs down over `DS.Motion.callAnswerWindow` (20 s), held while the
   pointer is on the card (`HoverHostingView`, shared with the correction notice); run out, the
   card goes and nothing is recorded. The answer is `Settings.recordVideo`, and ⌃⌥M and Record
-  meeting, which have no card, follow it. Sound only until the card is first answered.
+  meeting, which have no card, follow it. Audio only until the card is first answered.
 - `MeetingVideo` (ScreenCaptureKit) films the call's largest window when `CallWatcher` knows
   the call, followed even when covered, else the screen under the pointer with SigmaFlow's
   windows left out; the window closing mid-call carries on with that screen. The screen's own
@@ -1002,6 +1002,40 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
   browser runs the copy `start()` refreshes in `Browser Extension/`, and never reloads it by itself,
   so an older extension saying hello is sent `reload` once per launch. 1.0.0 doesn't know it; that
   one copy is reloaded by hand on the browser's extensions page.
+- **Recording and recordings in the browser** (extension 1.2.0, 30 Nov 2026; Jay's ask; Paper
+  Explorations, page "Browser extension version 1", the only page for it: drafts are on its
+  Archive page). The extension is a front end; every recording is still `MeetingSession` or
+  `NotesSession`, filed and transcribed exactly as from the app. `Support/BrowserRecordings.swift`
+  answers it and pushes `rec.state` and `rec.lines` (the last 200 lines) every 0.4 s when they
+  change. Three pages: the **popup** (on a call tab Record this meeting?, With video / Audio only
+  and the site's Always record switch; elsewhere In the room, Record meeting / Record
+  conversation; while recording REC, Pause, Stop; Your recordings; the site switch now reads
+  "Fix spelling and Autowrite on <host>"; a Settings view), the **side panel** (`sidepanel.html`:
+  the room buttons and Recent, or the recording with its lines; the top-right icon hides it and
+  the toolbar icon carries a 7 px red dot meanwhile), and the **recordings tab**
+  (`recordings.html`, `#meetings`, `#conversations`, `#dictations`, `#meetings/<folder path>?t=`):
+  read only, exact-word search, a transcript that plays from any line.
+  - **With video films only that tab.** The background asks `tabCapture.getMediaStreamId` on the
+    popup's click (Chrome needs the invocation), `offscreen.html` records it as H.264 MP4 in
+    1 s pieces (`film.begin`, `film.chunk` base64, `film.still`, `film.end`) and keeps stills by
+    the app's rule; `BrowserFilm` writes `<id>.tab.mp4` in staging, and `MeetingMovie.make` lays
+    it at its offset against the sound. Sound is the app's own mic and call tap as always. This
+    closes the 12 Nov tab leak for browser calls recorded from the popup; the desktop card's With
+    video still films the window. Tested 30 Nov: Chrome 147's MP4 opens in AVFoundation and
+    joins at an offset. Always record starts sound only (no click, no tab capture).
+  - **Live lines for a meeting** are two `NotesTranscriber`s, the mic and the call tap
+    (`SystemAudioTap` now has `onAudio` and `isPaused`), merged by time; only for a meeting
+    started from the browser (`live: true`). `MeetingSession.togglePause` pauses both files and
+    the film. A conversation started from the browser runs without the desktop card
+    (`NotesSession.start(showPanel: false)`).
+  - **Calls:** with an extension connected, `CallPrompter` first asks it `call.which`: Always
+    record for the site starts at once, Ask to record calls in this browser off says nothing,
+    otherwise the desktop card as before.
+  - **Files reach the tab through `Support/RecordingServer.swift`**: HTTP on 127.0.0.1 at a
+    random port, a per-launch token in every address, only files inside the SigmaFlow folder,
+    byte ranges for seeking. Native messaging carries at most 1 MB to the browser per message.
+  - The helper now starts SigmaFlow for the popup's Open SigmaFlow when it isn't running
+    (`launch`, the one frame it reads itself). `openApp` takes a `page`.
 - Safari needs an app extension built in Xcode; Firefox needs its own manifest. Neither is done.
 - **In Figma** (13 Nov 2026): Screens 9.18 and 9.19 (Connections, Your browser), Overlays O8
   (the one-time card, the toolbar card in three states, Autowrite with the scan corners) and the

@@ -1,0 +1,111 @@
+/* SigmaFlow's pages in the browser: the toolbar popup, the side panel and the recordings tab
+   (Paper Explorations, "Browser extension version 1", 30 Nov 2026). The app's own look:
+   Geist's dark grays, Geist Pixel for every word, Geist Mono for times and paths, one ink.
+   Every value below is a DS token in Sources/SigmaFlow/UI/DesignSystem.swift. */
+@font-face { font-family: Pixel; src: url("fonts/GeistPixel-Square.ttf"); }
+@font-face { font-family: GeistMono; src: url("fonts/GeistMono-Regular.otf"); }
+
+:root {
+  --ink: #ededed;
+  --ink2: #a1a1a1;
+  --dim: #8f8f8f;
+  --on-inverted: #0a0a0a;
+  --border: rgba(255, 255, 255, .145);
+  --border-strong: rgba(255, 255, 255, .20);
+  --control: rgba(255, 255, 255, .06);
+  --hover: rgba(255, 255, 255, .08);
+  --selected: rgba(255, 255, 255, .10);
+  --editor: rgba(255, 255, 255, .03);
+  --glass: rgba(10, 10, 10, .72);
+  --rail: rgba(0, 0, 0, .55);
+  --footer: rgba(0, 0, 0, .35);
+  --scrim: rgba(0, 0, 0, .58);
+  --meter-on: #32d74b;
+  --meter-off: rgba(255, 255, 255, .18);
+  --rec: #e5484d;
+  --bg: #0a0a0a;
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --pixel: Pixel, ui-monospace, monospace;
+  --mono: GeistMono, ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; color: var(--ink); background: var(--bg); font: 14px/18px var(--pixel); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.mono { font-family: var(--mono); }
+.dim { color: var(--dim); }
+.ink2 { color: var(--ink2); }
+
+svg.i { width: 14px; height: 14px; flex: 0 0 auto; fill: currentColor; }
+svg.i.small { width: 12px; height: 12px; }
+
+/* Buttons */
+.btn {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 32px; padding: 0 12px; border-radius: var(--radius-control); cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--control); color: var(--ink);
+  font-size: 14px; line-height: 18px; white-space: nowrap;
+}
+.btn:hover { background: var(--hover); }
+.btn.inverted { background: var(--ink); color: var(--on-inverted); border-color: var(--ink); }
+.btn.inverted:hover { background: #fff; }
+.btn.compact { height: 26px; padding: 0 8px; font-size: 13px; }
+.btn.square { width: 30px; padding: 0; }
+.btn.wide { width: 100%; justify-content: flex-start; height: 36px; }
+.btn.wide .grow { flex: 1; text-align: left; }
+.btn.on { background: var(--selected); }
+.btn.off { color: var(--dim); }
+.btn:disabled { opacity: .35; cursor: default; }
+
+.icon-btn {
+  appearance: none; border: 0; background: none; width: 26px; height: 26px; border-radius: var(--radius-control);
+  display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); cursor: pointer; flex: 0 0 auto;
+}
+.icon-btn:hover { background: var(--hover); color: var(--ink); }
+.icon-btn svg.i { width: 15px; height: 15px; }
+
+/* Switch: the macOS small switch, as the app draws it */
+.switch { appearance: none; border: 0; padding: 0; cursor: pointer; width: 30px; height: 18px; border-radius: 9px; background: var(--border-strong); position: relative; flex: 0 0 30px; }
+.switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #777; transition: left .12s; }
+.switch[aria-checked="true"] { background: var(--ink); }
+.switch[aria-checked="true"]::after { left: 14px; background: #111; }
+.switch.small { width: 24px; height: 14px; flex-basis: 24px; border-radius: 7px; }
+.switch.small::after { width: 10px; height: 10px; }
+.switch.small[aria-checked="true"]::after { left: 12px; }
+
+.eyebrow { font-size: 12px; line-height: 16px; letter-spacing: .06em; color: var(--dim); text-transform: uppercase; }
+
+/* The recording's status row */
+.rec { display: flex; align-items: center; gap: 8px; }
+.rec .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); flex: 0 0 8px; }
+.rec.paused .dot { background: var(--dim); }
+.rec .label { font-size: 14px; }
+.rec .clock { font-family: var(--mono); font-size: 13px; color: var(--ink); min-width: 38px; }
+.meter { display: flex; gap: 3px; align-items: center; }
+.meter i { width: 4px; height: 4px; border-radius: 1px; background: var(--meter-off); }
+.meter i.on { background: var(--meter-on); }
+
+/* Lines as they are said: the notes card's layout, the time in its own column */
+.lines { display: flex; flex-direction: column; gap: 16px; }
+.line { display: flex; gap: 12px; align-items: baseline; }
+.line .t { width: 44px; flex: 0 0 44px; font-family: var(--mono); font-size: 11px; line-height: 14px; color: var(--dim); }
+.line .words { flex: 1; min-width: 0; font-size: 15px; line-height: 21px; color: var(--ink); overflow-wrap: anywhere; }
+.line .who { color: var(--ink2); }
+.line .shots { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.line .shots img { width: 44px; height: 28px; object-fit: cover; border-radius: 3px; display: block; }
+.blocks { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; }
+.blocks i { width: 18px; height: 12px; border-radius: 2px; background: var(--border-strong); }
+
+/* Recent and recordings rows */
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; }
+.row:hover { background: var(--hover); }
+.row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row .title { font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .meta { font-family: var(--mono); font-size: 11px; line-height: 14px; color: var(--dim); }
+.row > svg.i { color: var(--ink2); }
+.row .go { color: var(--dim); }
+
+.empty { color: var(--dim); font-size: 13px; line-height: 17px; padding: 12px 16px; }

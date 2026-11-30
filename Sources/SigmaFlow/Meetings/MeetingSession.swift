@@ -30,6 +30,17 @@ final class MeetingSession {
     private(set) var source: String?
     /// Filming as well as recording the sound (docs/mockups/meeting-video.html, 03 12).
     private(set) var isFilming = false
+    /// Paused from the browser extension: neither side writes, and the clock waits.
+    private(set) var isPaused = false
+    /// What is being said, line by line, while the browser's side panel watches: both sides
+    /// of the call heard live, in time order. A draft; the saved transcript is made whole at
+    /// Stop as always. Empty for a recording that wasn't asked to be live.
+    private(set) var liveLines: [NoteLine] = []
+    /// The film comes from the browser extension's tab capture, not ScreenCaptureKit
+    /// (`BrowserFilm`): only that tab, kept while other tabs are in front.
+    private(set) var browserFilm: BrowserFilm?
+    /// The recording's staging id, for the extension's stills.
+    private(set) var stagedID: String?
 
     private var micLevel: Float = 0
     private var callLevel: Float = 0
@@ -41,6 +52,16 @@ final class MeetingSession {
     /// Resolves once filming has started, or failed to: Stop waits for it before stopping.
     private var filmStarting: Task<Bool, Never>?
     private var ticker: Task<Void, Never>?
+    private var live: [LiveSide] = []
+    private var liveGeneration = 0
+
+    /// One side heard live: its own model, fed through one stream drained by one task.
+    private struct LiveSide {
+        let transcriber: NotesTranscriber
+        let feed: AsyncStream<AudioChunk>.Continuation
+        let drain: Task<Void, Never>
+    }
+    private var liveBySide: [Int: [NoteLine]] = [:]
 
     private init() {}
 
@@ -59,7 +80,14 @@ final class MeetingSession {
 
     /// `video`: the call card's answer. Without one (⌃⌥M, Record meeting) the last answer
     /// given on the card stands (Gokul, 4 Nov 2026).
-    func start(for call: CallWatcher.Call? = nil, video: Bool? = nil) {
+    ///
+    /// From the browser extension: `site` names the call ("Google Meet"), `tabFilm` means the
+    /// extension films the tab and sends it here instead of SigmaFlow filming the screen, and
+    /// `live` hears both sides as it goes, for the side panel.
+    func start(
+        for call: CallWatcher.Call? = nil, video: Bool? = nil, site: String? = nil,
+        tabFilm: Bool = false, live: Bool = false
+    ) {
         guard !isRecording else { return }
         lastError = nil
 
@@ -75,7 +103,7 @@ final class MeetingSession {
         // around, and a 40-minute file of nothing is worse than an error now.
         guard Permissions.hasMicrophone else {
             Task { @MainActor in
-                if await Permissions.requestMicrophone() { self.start(for: call, video: video) }
+                if await Permissions.requestMicrophone() { self.start(for: call, video: video, site: site, tabFilm: tabFilm, live: live) }
                 else { self.lastError = "SigmaFlow can\u{2019}t hear you. Turn on Microphone for SigmaFlow in System Settings, Privacy & Security." }
             }
             return
@@ -83,14 +111,22 @@ final class MeetingSession {
 
         let id = UUID().uuidString
         let url = Self.stagingFolder.appendingPathComponent("\(id).m4a")
+        liveGeneration += 1
+        let generation = liveGeneration
+        let micSide = live ? makeLiveSide(0, generation: generation) : nil
+        let callSide = live ? makeLiveSide(1, generation: generation) : nil
         do {
-            try recorder.start(to: url, inputDeviceUID: Settings.shared.microphoneID) { [weak self] level in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.micLevel = self.micLevel * 0.6 + level * 0.4
-                }
-            }
+            try recorder.start(
+                to: url, inputDeviceUID: Settings.shared.microphoneID,
+                onLevel: { [weak self] level in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.micLevel = self.micLevel * 0.6 + level * 0.4
+                    }
+                },
+                onAudio: micSide.map { side in Self.feeding(side.feed) })
         } catch {
+            for side in [micSide, callSide].compactMap({ $0 }) { side.feed.finish(); side.drain.cancel() }
             lastError = "Couldn't start recording."
             Log.meetings.error("mic failed: \(error.localizedDescription, privacy: .public)")
             try? FileManager.default.removeItem(at: url)
@@ -105,12 +141,15 @@ final class MeetingSession {
         let callURL = Self.stagingFolder.appendingPathComponent("\(id).call.m4a")
         let tap = SystemAudioTap()
         do {
-            try tap.start(to: callURL) { [weak self] level in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.callLevel = self.callLevel * 0.6 + level * 0.4
-                }
-            }
+            try tap.start(
+                to: callURL,
+                onLevel: { [weak self] level in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.callLevel = self.callLevel * 0.6 + level * 0.4
+                    }
+                },
+                onAudio: callSide.map { side in Self.feeding(side.feed) })
             self.tap = tap
             stagedCallURL = callURL
         } catch {
@@ -118,27 +157,39 @@ final class MeetingSession {
             try? FileManager.default.removeItem(at: callURL)
         }
 
+        self.live = [micSide, callSide].compactMap { $0 }
+        liveBySide = [:]
+        liveLines = []
         self.call = call
         let during = call ?? CallWatcher.shared.current
-        if video ?? Settings.shared.recordVideo {
+        if tabFilm {
+            browserFilm = BrowserFilm(
+                film: Self.stagingFolder.appendingPathComponent("\(id).tab.mp4"),
+                stills: Self.stagingFolder.appendingPathComponent("\(id).screens"),
+                soundStarted: Date())
+            isFilming = true
+        } else if video ?? Settings.shared.recordVideo {
             startFilming(id: id, at: soundStarted, call: during)
         }
-        source = during?.app
-        if let browser = during?.browser {
+        source = site ?? during?.app
+        if site == nil, let browser = during?.browser {
             Task { @MainActor in
                 guard let site = await CallSite.name(in: browser), self.stagedURL == url else { return }
                 self.source = site
             }
         }
         stagedURL = url
+        stagedID = id
         startedAt = Date()
         elapsed = 0
+        isPaused = false
         isRecording = true
         SystemSounds.playStart()
         ticker = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                guard let self, let startedAt = self.startedAt else { return }
-                self.elapsed = Date().timeIntervalSince(startedAt)
+                guard let self, self.startedAt != nil else { return }
+                // The microphone's own clock, which stands still while paused.
+                self.elapsed = self.recorder.seconds
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
@@ -171,6 +222,45 @@ final class MeetingSession {
         }
     }
 
+    private nonisolated static func feeding(
+        _ feed: AsyncStream<AudioChunk>.Continuation
+    ) -> @Sendable (AudioChunk) -> Void {
+        { chunk in feed.yield(chunk) }
+    }
+
+    /// One side's live model. Lines are numbered per side; the two are merged by time.
+    private func makeLiveSide(_ side: Int, generation: Int) -> LiveSide {
+        let (stream, feed) = AsyncStream<AudioChunk>.makeStream()
+        let transcriber = NotesTranscriber { lines, _ in
+            Task { @MainActor in MeetingSession.shared.showLive(lines, side: side, generation: generation) }
+        }
+        let drain = Task.detached(priority: .userInitiated) {
+            do {
+                try await transcriber.prepare()
+            } catch {
+                Log.speech.error("meeting live: model failed: \(error.localizedDescription, privacy: .public)")
+            }
+            for await chunk in stream { await transcriber.feed(chunk) }
+            _ = await transcriber.finish()
+        }
+        return LiveSide(transcriber: transcriber, feed: feed, drain: drain)
+    }
+
+    private func showLive(_ lines: [NoteLine], side: Int, generation: Int) {
+        guard generation == liveGeneration, isRecording else { return }
+        liveBySide[side] = lines
+        liveLines = liveBySide.values.flatMap { $0 }.sorted { $0.start < $1.start }
+    }
+
+    /// The browser extension's Pause: both sides stop writing, so the file, the film and the
+    /// line times keep one clock with no gap.
+    func togglePause() {
+        guard isRecording else { return }
+        isPaused.toggle()
+        recorder.isPaused = isPaused
+        tap?.isPaused = isPaused
+    }
+
     func stop() {
         guard isRecording, let staged = stagedURL else { return }
         ticker?.cancel()
@@ -186,6 +276,15 @@ final class MeetingSession {
         let filmURL = Self.stagingFolder.appendingPathComponent("\(id).video.mov")
         let stills = Self.stagingFolder.appendingPathComponent("\(id).screens")
         let duration = result?.seconds ?? elapsed
+        let browserFilm = browserFilm
+        self.browserFilm = nil
+        for side in live { side.feed.finish() }
+        live = []
+        liveBySide = [:]
+        liveLines = []
+        liveGeneration += 1
+        stagedID = nil
+        isPaused = false
         isRecording = false
         micLevel = 0
         callLevel = 0
@@ -204,9 +303,15 @@ final class MeetingSession {
         Task { @MainActor in
             var filmed = false
             if let film, await filmStarting?.value == true { filmed = await film.stop() }
+            // The browser's film: its last piece may still be on its way.
+            var tabFilm: (url: URL, offset: Double)?
+            if let browserFilm, let finished = await browserFilm.finish() {
+                tabFilm = finished
+                filmed = true
+            }
             // Two seconds is a mis-tap, not a meeting.
             guard duration >= 2 else {
-                for file in [staged, callStaged, filmURL, stills].compactMap({ $0 }) { try? FileManager.default.removeItem(at: file) }
+                for file in [staged, callStaged, filmURL, stills, tabFilm?.url].compactMap({ $0 }) { try? FileManager.default.removeItem(at: file) }
                 return
             }
             // The encoders may still be writing the files' trailers when stop returns.
@@ -232,7 +337,11 @@ final class MeetingSession {
                 let meeting = try MeetingLibrary.shared.file(
                     recording: recording, date: date, duration: duration, app: app, screens: filmed ? stills : nil)
                 MeetingLibrary.shared.transcribe(meeting)
-                if filmed { Self.makeMovie(film: filmURL, for: meeting) }
+                if let tabFilm {
+                    Self.makeMovie(film: tabFilm.url, for: meeting, offset: tabFilm.offset)
+                } else if filmed {
+                    Self.makeMovie(film: filmURL, for: meeting)
+                }
             } catch {
                 // The audio stays in the staging folder and is filed at the next launch.
                 self.lastError = "Couldn't save the recording."
@@ -243,12 +352,12 @@ final class MeetingSession {
 
     /// The meeting's .mp4 from the film and its filed sound, while the transcript is made.
     /// A film that can't be made into one stays in the staging folder rather than being lost.
-    private static func makeMovie(film: URL, for meeting: Meeting) {
+    private static func makeMovie(film: URL, for meeting: Meeting, offset: Double = 0) {
         guard let sound = meeting.audioURL else { return }
         let movie = stagingFolder.appendingPathComponent("\(UUID().uuidString).mp4")
         Task { @MainActor in
             do {
-                try await MeetingMovie.make(film: film, sound: sound, into: movie)
+                try await MeetingMovie.make(film: film, sound: sound, into: movie, offset: offset)
                 try? FileManager.default.removeItem(at: film)
                 MeetingLibrary.shared.attachVideo(movie, to: meeting.id)
             } catch {
@@ -288,11 +397,15 @@ final class MeetingSession {
             // A meeting filmed has stills, and its film beside it.
             let library = hasPhotos ? MeetingLibrary.conversations : MeetingLibrary.shared
             let film = file.deletingPathExtension().appendingPathExtension("video.mov")
+            // The browser extension's tab film, its start not known any more: laid at zero,
+            // which is within a second of the sound.
+            let tabFilm = file.deletingPathExtension().appendingPathExtension("tab.mp4")
             if let meeting = try? library.file(
                 recording: file, date: date, duration: seconds, photos: hasPhotos ? photos : nil,
                 screens: hasScreens ? screens : nil) {
                 Log.meetings.info("filed a recording left over from the last run")
                 if FileManager.default.fileExists(atPath: film.path) { Self.makeMovie(film: film, for: meeting) }
+                else if FileManager.default.fileExists(atPath: tabFilm.path) { Self.makeMovie(film: tabFilm, for: meeting) }
             }
         }
     }

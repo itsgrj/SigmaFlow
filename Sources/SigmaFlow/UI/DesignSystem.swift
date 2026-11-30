@@ -780,7 +780,7 @@ enum DS {
         static let statusHold: TimeInterval = 1.5
         /// How long the call card shows the recording after Record meeting, before it goes.
         static let callConfirmHold: TimeInterval = 3
-        /// How long the call card waits for With video or Sound only before it goes, and
+        /// How long the call card waits for With video or Audio only before it goes, and
         /// nothing is recorded (docs/mockups/meeting-video.html, 33).
         static let callAnswerWindow: TimeInterval = 20
         /// The one-time "Learn from your fixes in Dia too?" card (browser-extension.html, 02):

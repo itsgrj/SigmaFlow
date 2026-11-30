@@ -2,30 +2,37 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-<header>
-  <img class="mark" src="icons/32.png" alt="">
-  <span class="wordmark">Sigma<span>flow</span></span>
-  <span class="status" id="status"></span>
-</header>
-<section class="site" id="site">
-  <img class="globe" src="icons/earth.svg" alt="">
-  <div class="words">
-    <div id="host"></div>
-    <small id="line"></small>
-  </div>
-  <button class="switch" id="switch" role="switch" aria-checked="true" hidden></button>
-</section>
-<section class="site" id="spelling" hidden>
-  <div class="words">
-    <div>Fix my spelling as I type</div>
-    <small id="spellingLine"></small>
-  </div>
-  <button class="switch" id="spellingSwitch" role="switch" aria-checked="true"></button>
-</section>
-<footer><button class="link" id="open">Open SigmaFlow</button></footer>
+<div id="main">
+  <header class="head">
+    <img class="mark" src="icons/32.png" alt="">
+    <span class="wordmark">Sigmaflow</span>
+    <span class="grow"></span>
+    <span class="status" id="status"></span>
+    <button class="icon-btn" id="panel" title="Side panel"></button>
+    <button class="icon-btn" id="gear" title="Settings"></button>
+  </header>
+  <section class="box-wrap" id="box"></section>
+  <nav id="goto">
+    <div class="go-row" id="recordings"><span id="folderIcon"></span><span class="grow">Your recordings</span><span class="arrow">→</span></div>
+  </nav>
+  <footer class="site-row" id="site" hidden>
+    <span class="grow" id="siteText"></span>
+    <button class="switch small" id="siteSwitch" role="switch"></button>
+  </footer>
+</div>
+<div id="settings" hidden>
+  <header class="head settings-head">
+    <button class="icon-btn" id="back" title="Back"></button>
+    <span>Settings</span>
+  </header>
+  <div class="settings-list" id="settingsList"></div>
+</div>
+<script src="icons.js"></script>
+<script src="ui.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

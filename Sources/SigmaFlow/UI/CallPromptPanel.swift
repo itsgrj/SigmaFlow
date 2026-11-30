@@ -9,7 +9,7 @@ import SwiftUI
 /// Dia asking to record. Nothing explains anything (Gokul, 13 Oct 2026:
 /// "they are not auditing the app").
 ///
-/// Since 5 Nov 2026 the two buttons are the answer itself, With video or Sound only, and
+/// Since 5 Nov 2026 the two buttons are the answer itself, With video or Audio only, and
 /// there is no Not now (docs/mockups/meeting-video.html, 33; Gokul: two choices, no third
 /// button to close the card). A 2 px line along the card's foot runs down over
 /// `DS.Motion.callAnswerWindow`; the pointer on the card holds it, and when it runs out the
@@ -34,6 +34,29 @@ final class CallPrompter {
 
     private func callStarted(_ call: CallWatcher.Call) {
         guard Settings.shared.askToRecordCalls, !MeetingSession.shared.isRecording else { return }
+        // A call in a browser with SigmaFlow's extension: its popup may say to record this
+        // site at once (Always record), or not to ask in this browser (Paper Explorations,
+        // "Browser extension version 1", Popup / Settings).
+        if call.browser != nil, BrowserBridge.shared.hasPeers {
+            Task { @MainActor [weak self] in
+                switch await BrowserRecordings.shared.answer(for: call) {
+                case .record(let site):
+                    guard !MeetingSession.shared.isRecording, !NotesSession.shared.isOpen,
+                          CallWatcher.shared.current == call else { return }
+                    MeetingSession.shared.start(for: call, video: false, site: site, live: true)
+                case .quiet:
+                    return
+                case .ask:
+                    guard CallWatcher.shared.current == call, !MeetingSession.shared.isRecording else { return }
+                    self?.ask(call)
+                }
+            }
+            return
+        }
+        ask(call)
+    }
+
+    private func ask(_ call: CallWatcher.Call) {
         let model = CallPromptModel()
         model.onRecord = { [weak self, weak model] video in
             Settings.shared.recordVideo = video
@@ -77,7 +100,7 @@ final class CallPromptModel {
     enum Stage { case asking, recording }
 
     var stage: Stage = .asking
-    /// With video (true) or Sound only.
+    /// With video (true) or Audio only.
     var onRecord: (Bool) -> Void = { _ in }
     var onDismiss: () -> Void = {}
 
@@ -211,7 +234,7 @@ struct CallPromptView: View {
                             .frame(minHeight: DS.Material.callPromptIcon)
                         HStack(spacing: DS.Space.snug) {
                             AppButton(title: "With video", kind: .secondary, icon: "video") { model.onRecord(true) }
-                            AppButton(title: "Sound only", kind: .secondary, icon: "microphone") { model.onRecord(false) }
+                            AppButton(title: "Audio only", kind: .secondary, icon: "microphone") { model.onRecord(false) }
                         }
                     }
                 }

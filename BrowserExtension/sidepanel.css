@@ -1,0 +1,26 @@
+/* The side panel (Paper Explorations, "Browser extension version 1", Side panel / ...). */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; background: var(--bg); min-width: 300px; }
+.grow { flex: 1; min-width: 0; }
+.bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.bar .mark { width: 16px; height: 16px; border-radius: 4px; }
+.bar .name { font-size: 13px; color: var(--ink2); }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.section { padding: 16px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.section .btn .keys { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.recent { flex: 1; min-height: 0; overflow: auto; padding-top: 8px; }
+.recent-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; }
+
+.head { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.head .rec { gap: 8px; }
+.head .tools { display: flex; gap: 6px; margin-left: auto; }
+.live { display: flex; align-items: center; gap: 14px; }
+.thumb { width: 128px; height: 80px; border-radius: 4px; border: 1px solid var(--border); background: var(--editor) center / cover no-repeat; flex: 0 0 128px; }
+.live .site { font-size: 15px; }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px 16px 24px; }
+.line.speaking .words { color: var(--ink); }
+.line:not(.speaking) .words { color: var(--ink); }
+
+.center { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 24px; }
+.center .note { font-size: 13px; line-height: 18px; color: var(--ink2); }

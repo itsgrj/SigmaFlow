@@ -13,12 +13,22 @@ Settings opens the store in place of the Developer mode steps.
 **Name:** SigmaFlow
 
 **Summary** (132 characters at most, the manifest's description):
-Fixes typos as you type, learns from your fixes, and lets Autowrite read the whole conversation. Works with SigmaFlow on your Mac.
+Records calls and conversations, shows your recordings, and fixes typos as you type. Works with SigmaFlow on your Mac.
 
 **Description:**
 
 SigmaFlow types what you say, anywhere on your Mac. This extension makes it just as good in
 your browser.
+
+Records your calls. On Google Meet, Zoom, Zoho Meeting or any call in your browser, press With
+video or Audio only. SigmaFlow records the meeting on your Mac and writes the transcript the
+moment it ends. With video, only that tab is filmed, even while you use other tabs.
+
+Records the conversation in the room. Two or three people talking in front of your Mac: start
+it from the toolbar or the side panel, and watch the lines appear as they speak.
+
+Your recordings in the browser. Meetings, conversations and dictations in a tab of their own:
+search them, open a transcript, play it from any line.
 
 Fixes typos as you type. Finish a word with a typo and it is fixed before your next letter,
 using your Mac's own spelling and your SigmaFlow dictionary. Press Delete right after to keep
@@ -48,9 +58,10 @@ nothing over the internet: what it reads goes to SigmaFlow on your Mac.
 ## Privacy tab
 
 **Single purpose:**
-Helps you write on websites with the SigmaFlow Mac app: it fixes typos as you type, gives the
-app the text box it just typed into so it can learn from corrections, and, while the Autowrite
-key is held, the words of the page so it can write replies that fit.
+Brings the SigmaFlow Mac app into the browser: it records calls and conversations with the app,
+shows the app's recordings, fixes typos as you type, gives the app the text box it just typed
+into so it can learn from corrections, and, while the Autowrite key is held, the words of the
+page so it can write replies that fit.
 
 **Permission justifications:**
 
@@ -61,7 +72,14 @@ key is held, the words of the page so it can write replies that fit.
   fix or nothing. Nothing typed is kept.
 - `scripting`: reads the focused text box after SigmaFlow types into it, and the page's words
   while the Autowrite key is held, only when the SigmaFlow app asks.
-- `storage`: keeps the list of sites the person switched the extension off for.
+- `storage`: keeps the list of sites the person switched the extension off for, the sites
+  they chose to always record, and the extension's few switches.
+- `tabCapture`: films the call's tab, and only that tab, after the person presses With video
+  in the toolbar button, so the recording shows the meeting even while another tab is in front.
+- `offscreen`: the page that turns that tab's picture into video pieces for the SigmaFlow app
+  while the call records.
+- `sidePanel`: shows the recording and its lines as they are said, beside the page, and the
+  person's recent recordings.
 - `alarms`: reconnects to the SigmaFlow app if it was quit and opened again.
 - Host permission `<all_urls>`: SigmaFlow types into any website the person uses (mail, chat,
   help desks, documents), so the extension has to be able to read the box it typed into on any
@@ -70,7 +88,9 @@ key is held, the words of the page so it can write replies that fit.
 **Remote code:** No, I am not using remote code.
 
 **Data usage:** Website content (each word as you finish typing it, with the few words before
-it, for a spelling fix; the text box SigmaFlow typed into; and the page's words for Autowrite).
+it, for a spelling fix; the text box SigmaFlow typed into; the page's words for Autowrite; the
+picture of a call's tab while the person records it with video; the addresses of open tabs,
+read when a call starts to name its site).
 All of it goes only to the SigmaFlow app on the same Mac. Not sold to third parties; not used or transferred for purposes unrelated to the
 single purpose; not used to determine creditworthiness or for lending.
 

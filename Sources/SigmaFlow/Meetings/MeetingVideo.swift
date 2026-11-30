@@ -282,7 +282,10 @@ final class MeetingVideo: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 /// The picture is copied as it is, nothing encoded again; the sound is the meeting's own,
 /// folded to one channel first when it is two-sided, so a call plays in both ears in any app.
 enum MeetingMovie {
-    static func make(film: URL, sound: URL, into movie: URL) async throws {
+    /// `offset`: how far into the sound the film's first frame falls. Zero for SigmaFlow's own
+    /// film, whose clock already starts with the sound; a film from the browser extension's
+    /// tab capture starts a moment later and says by how much.
+    static func make(film: URL, sound: URL, into movie: URL, offset: Double = 0) async throws {
         var folded: URL?
         defer { if let folded { try? FileManager.default.removeItem(at: folded) } }
         var audio = sound
@@ -302,7 +305,8 @@ enum MeetingMovie {
         // The whole film from its own zero, the empty stretch before the first frame included,
         // so the picture stays level with the sound.
         try video.insertTimeRange(
-            CMTimeRange(start: .zero, duration: try await picture.load(.duration)), of: filmTrack, at: .zero)
+            CMTimeRange(start: .zero, duration: try await picture.load(.duration)), of: filmTrack,
+            at: CMTime(seconds: max(0, offset), preferredTimescale: 600))
         if let soundTrack = try await heard.loadTracks(withMediaType: .audio).first,
            let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
             try track.insertTimeRange(

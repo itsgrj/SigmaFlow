@@ -5,7 +5,7 @@ page covers the SigmaFlow app and the SigmaFlow browser extension.
 
 ## The browser extension
 
-The extension helps the SigmaFlow app on your Mac in three moments, and does nothing at any
+The extension helps the SigmaFlow app on your Mac at these moments, and does nothing at any
 other time.
 
 - **While you type in a text box on a website.** Each time you finish a word, it sends that one
@@ -19,16 +19,31 @@ other time.
 - **While you hold the Autowrite key.** It reads the words on the page in front of you, so
   SigmaFlow can write a reply that fits the whole conversation, not only the part on your
   screen.
+- **When you record a call.** Only after you press With video or Audio only in its toolbar
+  button, or when you have switched on Always record for that site. The sound is recorded by
+  the SigmaFlow app, as any meeting is. With video, the extension films that one tab with
+  your browser's tab capture, and sends the picture to SigmaFlow on your Mac while the call
+  is recorded; other tabs are never filmed. Your browser shows that the tab is being shared.
+- **When a call starts in your browser.** SigmaFlow asks which site the call is on, so the
+  recording can say "Google Meet" and so Always record knows the site. The extension looks at
+  the addresses of your open tabs and answers with the site's name only.
+- **When you open your recordings.** The side panel and the recordings tab show the meetings,
+  conversations and dictations in your SigmaFlow folder. Their sound, video and pictures come
+  from the SigmaFlow app over a connection that only works on this Mac (127.0.0.1) and only
+  until SigmaFlow quits.
 
 What it reads goes to the SigmaFlow app on the same Mac, through your browser's own
 connection to it (native messaging). The extension sends nothing over the internet, and it
-keeps nothing except the list of sites you switched it off for, saved in your browser.
+keeps nothing except, saved in your browser: the sites you switched it off for, the sites you
+chose to always record, and its own few switches.
 
 You can switch it off for any site from its toolbar button, or remove it from SigmaFlow's
 Settings, Connections.
 
 ## What the SigmaFlow app does with it
 
+- A call or conversation you record is saved as files in the SigmaFlow folder in your home
+  folder, and transcribed on your Mac, as any recording made in the app.
 - A fix you make can become a word in your SigmaFlow dictionary, which you can see and
   delete on the Dictionary page. So can a word you keep by pressing Delete right after
   SigmaFlow fixed its spelling. Your dictations are saved as files in the SigmaFlow folder

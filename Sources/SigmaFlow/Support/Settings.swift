@@ -69,7 +69,7 @@ final class Settings {
         didSet { defaults.set(askToRecordCalls, forKey: Keys.askToRecordCalls) }
     }
 
-    /// The last answer on the call card, With video or Sound only (docs/mockups/
+    /// The last answer on the call card, With video or Audio only (docs/mockups/
     /// meeting-video.html, 33). ⌃⌥M and Record meeting, which have no card to ask, follow it.
     var recordVideo: Bool {
         didSet { defaults.set(recordVideo, forKey: Keys.recordVideo) }
@@ -344,7 +344,7 @@ final class Settings {
         // Off until switched on: sending without a Return press is a choice, not a default.
         powerMode = defaults.object(forKey: Keys.powerMode) as? Bool ?? false
         askToRecordCalls = defaults.object(forKey: Keys.askToRecordCalls) as? Bool ?? true
-        // Sound only until the card is answered With video: filming the screen is asked for.
+        // Audio only until the card is answered With video: filming the screen is asked for.
         recordVideo = defaults.object(forKey: Keys.recordVideo) as? Bool ?? false
         cleanupEnabled = defaults.object(forKey: Keys.cleanupEnabled) as? Bool ?? true
         smartCleanup = defaults.object(forKey: Keys.smartCleanup) as? Bool ?? false

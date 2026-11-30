@@ -24,6 +24,10 @@ final class SystemAudioTap: @unchecked Sendable {
     private nonisolated(unsafe) var tapFormat: AVAudioFormat?
     private nonisolated(unsafe) var onLevel: (@Sendable (Float) -> Void)?
     private nonisolated(unsafe) var loudest: Float = 0
+    /// Every 16 kHz buffer written, for the browser side panel's live lines.
+    private nonisolated(unsafe) var onAudio: (@Sendable (AudioChunk) -> Void)?
+    /// Paused with the microphone: nothing is written, so the two files keep one clock.
+    nonisolated(unsafe) var isPaused = false
 
     struct Failure: LocalizedError {
         let step: String
@@ -32,7 +36,10 @@ final class SystemAudioTap: @unchecked Sendable {
     }
 
     /// Starts tapping and writing. Throws if the tap or its device cannot be made.
-    func start(to url: URL, onLevel: @escaping @Sendable (Float) -> Void) throws {
+    func start(
+        to url: URL, onLevel: @escaping @Sendable (Float) -> Void,
+        onAudio: (@Sendable (AudioChunk) -> Void)? = nil
+    ) throws {
         let excluded = Self.ownProcessObject().map { [$0] } ?? []
         let description = CATapDescription(monoGlobalTapButExcludeProcesses: excluded)
         description.uuid = UUID()
@@ -79,6 +86,8 @@ final class SystemAudioTap: @unchecked Sendable {
             ],
             commonFormat: .pcmFormatFloat32, interleaved: false)
         self.onLevel = onLevel
+        self.onAudio = onAudio
+        isPaused = false
 
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { [weak self] _, input, _, _, _ in
             self?.handle(input)
@@ -111,6 +120,7 @@ final class SystemAudioTap: @unchecked Sendable {
         file = nil
         converter = nil
         onLevel = nil
+        onAudio = nil
         return loudest
     }
 
@@ -119,7 +129,7 @@ final class SystemAudioTap: @unchecked Sendable {
     private func handle(_ input: UnsafePointer<AudioBufferList>) {
         guard let format = tapFormat, let file, let converter,
               let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil),
-              buffer.frameLength > 0
+              buffer.frameLength > 0, !isPaused
         else { return }
 
         if let samples = buffer.floatChannelData?[0] {
@@ -151,6 +161,16 @@ final class SystemAudioTap: @unchecked Sendable {
         }
         guard error == nil, status != .error, converted.frameLength > 0 else { return }
         try? file.write(from: converted)
+        if let onAudio, let copy = Self.copy(converted) { onAudio(AudioChunk(buffer: copy)) }
+    }
+
+    private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength),
+              let from = buffer.floatChannelData?[0], let to = copy.floatChannelData?[0]
+        else { return nil }
+        copy.frameLength = buffer.frameLength
+        to.update(from: from, count: Int(buffer.frameLength))
+        return copy
     }
 
     // MARK: Devices
