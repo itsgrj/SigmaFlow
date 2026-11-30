@@ -20,6 +20,10 @@ make install   # build, sign, copy to /Applications, open
 
 Other targets: `make build`, `make app`, `make run`, `make dmg`, `make clean`.
 
+One shader (the silver update badge, `Shaders/LiquidMetal.metal`) is compiled with Xcode's Metal
+Toolchain: `xcodebuild -downloadComponent MetalToolchain` once. Without it everything still
+builds, and the badge just stays still.
+
 Never bare `swift build`. The Makefile builds under `~/Library/Caches/SigmaFlowBuild`, because a
 synced folder (Desktop and Documents on many Macs) changes files mid-build and breaks the
 signature. [AGENTS.md](AGENTS.md) lists the things that look like bugs and are not; read it

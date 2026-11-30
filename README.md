@@ -297,6 +297,9 @@ SigmaFlow stands on these:
 - [IBM Plex](https://github.com/IBM/plex) and [IBM Carbon icons](https://github.com/carbon-design-system/carbon/tree/main/packages/icons)
   for type and icons.
 - [Open Library](https://openlibrary.org) for the book covers in Insights.
+- [libraries.dev](https://libraries.dev/metal) by Jakub Antalik (MIT), whose Metal badge is the
+  silver one an update waits in, and [Paper Shaders](https://github.com/paper-design/shaders)
+  (Apache 2.0), where its liquid metal comes from.
 - *The Death of Socrates* by Jacques-Louis David, 1787, behind every page.
 
 <br>

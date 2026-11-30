@@ -25,8 +25,16 @@ make clean
 this Mac on 8 Nov 2026 and is now the selected toolchain; its default Swift Build compiles
 MLX's `.metal` files and fails without Xcode's separate Metal Toolchain. The native system
 never touches them, which is how every build before then worked (under Command Line Tools).
-SwiftPM warns that the flag is deprecated; when it goes, install the Metal Toolchain
-(`xcodebuild -downloadComponent MetalToolchain`) or select Command Line Tools for the build.
+SwiftPM warns that the flag is deprecated; when it goes, select Command Line Tools for the build
+or let Swift Build compile MLX's kernels with the Metal Toolchain.
+
+**The Metal Toolchain is on this Mac since 30 Nov 2026** (`xcodebuild -downloadComponent
+MetalToolchain`, 27B47, 839 MB, system-wide). `make app` uses it for one file only: it compiles
+`Shaders/LiquidMetal.metal` (the silver update badge, see Updates) with `xcrun metal` and
+`metallib` into `Contents/Resources/LiquidMetal.metallib`, 15 KB. It is a build tool: people
+running SigmaFlow download nothing, the compiled file ships inside the app. The shader sits
+outside `Sources` so SwiftPM never sees it. A Mac without the toolchain still builds; the step
+warns and the badge is a still white pill.
 
 `Update SigmaFlow.command` at the repo root is `make install` for double-clicking from Finder;
 it is how Gokul rebuilds after Claude commits a change. Keep it working when the Makefile
@@ -827,10 +835,27 @@ asks nothing.** Once a day it reads `appcast.xml` from main (`SUFeedURL`), downl
 DMG quietly, checks it against `SUPublicEDKey`, and Sparkle puts it in place when SigmaFlow
 quits. Until then the sidebar's version line reads "1.1.0 is ready" with Restart (02), which
 waits for a dictation, recording, notes or transcript to finish ("After this"). Waiting three
-days, it restarts itself once the Mac has had no input for ten minutes and nothing runs. When a
-newer version first opens, `UpdatedNotice` shows UPDATED above the Dock for 5 s with What's
-new (the GitHub release). Sparkle's own windows never show: `willInstallUpdateOnQuit` takes the
-install over, which also stops its scheduler. There is no Check now and no switch.
+days, it restarts itself once the Mac has had no input for ten minutes and nothing runs.
+Sparkle's own windows never show: `willInstallUpdateOnQuit` takes the install over, which also
+stops its scheduler. There is no switch.
+
+**Two places, and only two** (Gokul, 30 Nov 2026: "I do not want any other way somebody could
+either search for an update or know that something has been updated"): the **Updates card**
+at the foot of Settings, Your data (`UI/UpdatesCard.swift`; Paper Explorations, "Updates: five
+directions", 2 Settings card), and the **silver badge** in the sidebar while a version waits.
+The UPDATED notice above the Dock after an update (`UpdatedNotice`, 12 Nov) was removed that
+day; don't bring back a notice, a menu item or a popover. The card shows this version, whether
+it is the newest ("Up to date. Checked today at 9.02 am.", `Updates.lastChecked`, kept in
+defaults), What's new (the GitHub release), and Check for updates, which runs Sparkle's quiet
+`checkForUpdatesInBackground` (`Updates.checkNow`): a newer version downloads by itself and the
+badge appears. Every state says what happened, why, and what to do next, with one button
+(Gokul: "Couldn't check" alone is stupid): checking, downloading, ready (Relaunch to update to
+1.3.4, Carbon `restart`), couldn't reach GitHub (Try again), the check didn't finish, and can't
+update itself (Sparkle refused by macOS, Download from GitHub). **Downloading has no bar**:
+Sparkle tells an app nothing about a silent download's progress, so the card says "Downloading
+1.3.4 (42 MB)" from the feed's size; a bar would be made up. Look at any state without a
+release: `SigmaFlow --show-update checking|checked|downloading:1.3.4|ready:1.3.4|offline|failed|blocked`
+(with `--snapshot-dir` too); nothing is checked and Restart does nothing.
 
 - **Releasing** is `make release` after raising `CFBundleShortVersionString` and
   `CFBundleVersion` (Sparkle compares the build number) and writing `docs/releases/<version>.md`,
@@ -856,9 +881,25 @@ install over, which also stops its scheduler. There is no Check now and no switc
   the bundle (they are for sandboxed apps). And Sparkle logs a 404 for the feed in any build
   whose `appcast.xml` is not on main yet; it is silent.
 - Copies from before 1.1.0 have no updater; their owners download 1.1.0 by hand once.
-- **In Figma** (12 Nov 2026): the component set Version line (State=Version, Ready, Restart
-  waiting) at the foot of every Sidebar variant, and Overlays section O7 Updates (O7.1 ready,
-  O7.2 after this, O7.3 the UPDATED notice).
+- **The Relaunch card** (30 Nov 2026, Gokul's own sketch, after "1.3.4 is ready" read as vague
+  and ten variations A to J on the Explorations page; drawn there as K): while a version waits,
+  the sidebar's foot is one card, all of it a button (`UI/RelaunchCard.swift`): SigmaFlow's icon,
+  "Relaunch to update" with Carbon `restart` beside it (not an arrow: it relaunches, it goes
+  nowhere), the waiting version in the silver badge under the words, all top-aligned. Pressed while
+  something runs it reads "Relaunching soon" and relaunches once nothing does. The word is
+  Relaunch everywhere now, the Settings card too.
+- **The silver badge** (30 Nov 2026, Gokul: libraries.dev's Metal, silver): the waiting version
+  sits in `SilverBadge` (UI/SilverBadge.swift) inside the Relaunch card. It is
+  libraries.dev's MetalFxKit `MetalBadge` ported by hand (MIT, Jakub Antalik, repo commit
+  4eb9191), its shader `mfxLiquidMetal` copied unchanged into `Shaders/LiquidMetal.metal` (itself
+  Paper Shaders' `liquidMetal`, Apache 2.0), silver preset on the dark theme, no reflections, tilt
+  or pointer bend. The package is not a dependency: SwiftPM would pull its other kits and their
+  shaders too. It redraws at 30 a second (`DS.Motion.badgeFrame`), holds still while SigmaFlow is
+  not in front and under Reduce Motion. Look at it with `--show-update ready:1.3.4`. Drawn in
+  Paper Explorations, page "Updates: five directions", as a still stand-in.
+- **In Figma** (12 Nov 2026, frozen): the component set Version line (State=Version, Ready,
+  Restart waiting) at the foot of every Sidebar variant, and Overlays section O7 Updates (O7.1
+  ready, O7.2 after this, O7.3 the UPDATED notice, removed 30 Nov 2026).
 
 ### Browser extension
 
@@ -1099,7 +1140,8 @@ the Circle shape once meant for "flow" never rendered, and on 28 Nov 2026 Gokul 
 look and the code was made to say so); Geist Mono carries paths and counters. Pixel has one
 weight, so emphasis reads through ink, never weight. No gradients, nothing blinks. The one
 colour is the live audio meter's green; Insights borrows GitHub's greens for its squares and
-nothing else.
+nothing else. One exception, Gokul's (30 Nov 2026): the silver update badge's liquid metal moves
+(see Updates), so it is the one thing in the window that does.
 
 `UI/MainWindow.swift` is the shell: nine pages in the reviewed order — Models, Dictations
 (called Transcriptions until 19 Nov 2026; the code, `Section.transcriptions`, `TranscriptionsPage`

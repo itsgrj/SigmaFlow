@@ -95,6 +95,15 @@ enum DS {
         /// Label on the inverted button.
         static let inkOnInverted = bg100
 
+        /// The silver update badge (UI/SilverBadge.swift, 30 Nov 2026): the label, and the
+        /// white of its pill, core, inner glow, hairline and top rim. Its liquid metal is the
+        /// one moving surface in the app, by Gokul's choice; everything else stays still.
+        static let badgeInk = swatch(0x323232)
+        static let badgeWhite = SwiftUI.Color.white
+        static let badgeGlow = SwiftUI.Color.white.opacity(0.41)
+        static let badgeHairline = SwiftUI.Color.white.opacity(0.5)
+        static let badgeRim = SwiftUI.Color.white.opacity(0.78)
+
         // The one colour: the live audio meter.
         static let meterGreen = swatch(0x32D74B)
         static let meterOff = SwiftUI.Color.white.opacity(0.18)
@@ -513,6 +522,17 @@ enum DS {
         static let hudDot: CGFloat = 8
         /// The dot beside Meetings in the sidebar while a meeting records.
         static let liveDot: CGFloat = 6
+        /// The silver update badge: libraries.dev's 45 by 25 "New" badge, scaled to sit in
+        /// the sidebar's version line (`badgeScale` of its metrics), hugging its label.
+        static let badgeHeight: CGFloat = 20
+        static let badgePadX: CGFloat = 8
+        static let badgeScale: CGFloat = badgeHeight / 25
+        /// Its inner glow (two strokes this wide, blurred by half) and its hairlines, in
+        /// the badge's own points before `badgeScale`.
+        static let badgeGlowWidth: CGFloat = 8.333
+        static let badgeHairline: CGFloat = 0.833
+        /// The app's icon at the head of the Updates card (Settings, Your data).
+        static let updatesAppIcon: CGFloat = 32
 
         // Aliases (compile bridge)
         static let providerMarkSize: CGFloat = 24
@@ -768,9 +788,10 @@ enum DS {
         /// The correction notice: how long the bar takes to drain, and how long ADDED holds.
         static let noticeWindow: TimeInterval = 3.5
         static let addedHold: TimeInterval = 2.0
-        /// How long UPDATED shows above the Dock when a new version first opens
-        /// (docs/mockups/app-updates.html, 10).
-        static let updatedHold: TimeInterval = 5
+        /// The silver badge's liquid metal redraws at most this often (30 a second: smooth
+        /// enough for a slow drift, half the GPU of 60). It holds still while SigmaFlow isn't
+        /// in front and under Reduce Motion.
+        static let badgeFrame: TimeInterval = 1.0 / 30.0
         /// Deleting: how long Delete stays dim after the question opens, so the double-click
         /// that opened it can't also answer it; how long Undo is offered (6B); how long a
         /// picture's larger view waits for the pointer to come onto it.

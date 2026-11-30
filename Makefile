@@ -99,6 +99,16 @@ app: build
 	@# The browser extension (BrowserExtension/), copied out by Settings, Connections, Add, for
 	@# the browser to load until it is on the Chrome Web Store.
 	@if [ -d BrowserExtension ]; then cp -R BrowserExtension "$(CONTENTS)/Resources/BrowserExtension"; fi
+	@# The silver update badge's liquid metal (Shaders/LiquidMetal.metal, UI/SilverBadge.swift),
+	@# compiled here because SwiftPM's native build cannot compile Metal. Only the Mac that
+	@# builds needs Xcode's Metal Toolchain (xcodebuild -downloadComponent MetalToolchain); the
+	@# compiled file ships inside the app. Without the toolchain the badge is a still white pill.
+	@mkdir -p "$(SCRATCH)/shaders"
+	@if xcrun -sdk macosx metal -std=metal3.1 -mmacosx-version-min=26.0 -Wno-unused-function \
+			-c Shaders/LiquidMetal.metal -o "$(SCRATCH)/shaders/LiquidMetal.air" 2>/dev/null \
+		&& xcrun -sdk macosx metallib "$(SCRATCH)/shaders/LiquidMetal.air" \
+			-o "$(CONTENTS)/Resources/LiquidMetal.metallib"; then :; \
+	else echo "warning: no Metal Toolchain, so the update badge's metal stays still (xcodebuild -downloadComponent MetalToolchain)"; fi
 	@printf 'APPL????' > "$(CONTENTS)/PkgInfo"
 	@# Belt and braces: the staging dir isn't synced, but the copied binary can still carry
 	@# xattrs inherited from the synced .build directory.

@@ -15,16 +15,46 @@ import Sparkle
 /// never show: taking the install over in `willInstallUpdateOnQuit` stops its scheduler, and
 /// with it every reminder it would draw.
 ///
-/// When the new version opens, `UpdatedNotice` says so above the Dock.
+/// There are two places to see any of this, and only two (Gokul, 30 Nov 2026): the Updates
+/// card at the foot of Settings, Your data (`UpdatesCard`, with Check for updates), and the
+/// silver badge in the sidebar while a version waits. No notice after an update, no menu item.
 @MainActor
 @Observable
 final class Updates: NSObject, SPUUpdaterDelegate {
     static let shared = Updates()
 
+    /// What the updater is doing, for the Settings card. A waiting version is `readyVersion`.
+    enum Status: Equatable {
+        case idle
+        case checking
+        /// A newer version was found and is downloading; its size when the feed gives one.
+        case downloading(version: String, bytes: UInt64)
+        /// The last check didn't get through. `offline`: the feed couldn't be reached at all.
+        case failed(offline: Bool)
+        /// macOS refused to load Sparkle, so this copy can never update itself.
+        case blocked
+    }
+
+    private(set) var status: Status = .idle
+    /// When a check last got an answer, kept across launches.
+    private(set) var lastChecked: Date? = UserDefaults.standard.object(forKey: Updates.lastCheckedKey) as? Date
     /// The version downloaded, checked and waiting to be put in place, as people read it.
     private(set) var readyVersion: String?
     /// Restart was pressed while something was still running; it happens once that ends.
     private(set) var restartWanted = false
+
+    private static let lastCheckedKey = "updatesLastChecked"
+
+    /// The running version, as people read it.
+    static let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+
+    /// A release's own page on GitHub, whose notes are its What's new.
+    static func releasePage(_ version: String) -> URL? {
+        URL(string: "https://github.com/itsgrj/SigmaFlow/releases/tag/v\(version)")
+    }
+
+    /// Where the newest release always is, for a copy that can't update itself.
+    static let latestRelease = URL(string: "https://github.com/itsgrj/SigmaFlow/releases/latest")
 
     @ObservationIgnored private var updater: SPUStandardUpdaterController?
     @ObservationIgnored private weak var controller: DictationController?
@@ -42,6 +72,15 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     /// Starts the daily check. Only in a bundle that carries a feed: a bare `swift build`
     /// binary, or a snapshot run that draws pages and quits, never looks for updates.
     func start(controller: DictationController) {
+        // `--show-update STATE`: the card and the badge in one state, to look at them (with
+        // `--snapshot-dir` too) without a release: checking, checked, downloading:1.3.4,
+        // ready:1.3.4, offline, failed or blocked. Nothing is checked or downloaded, and
+        // Restart does nothing, since there is nothing to install.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--show-update"), i + 1 < args.count {
+            pretend(args[i + 1])
+            return
+        }
         guard updater == nil,
               Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil,
               !CommandLine.arguments.contains("--snapshot-dir")
@@ -49,6 +88,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         // Sparkle is weak-linked: if macOS refused to load it, its classes are simply absent.
         guard NSClassFromString("SPUStandardUpdaterController") != nil else {
             Log.app.error("Sparkle did not load; SigmaFlow will not update itself")
+            status = .blocked
             return
         }
         self.controller = controller
@@ -66,6 +106,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     ) -> Bool {
         Log.app.info("Update \(item.displayVersionString, privacy: .public) is ready; it installs when SigmaFlow quits")
         readyVersion = item.displayVersionString
+        status = .idle
         installNow = immediateInstallHandler
         if readySince == nil { readySince = Date() }
         lookForTheMoment()
@@ -73,10 +114,84 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
-        // No update is not a failure worth a word; anything else goes to the log only.
+        // No update is not a failure worth a word; anything else is logged, and the
+        // Settings card says it (`didFinishUpdateCycleFor`).
         let code = (error as NSError).code
         guard code != Int(SUError.noUpdateError.rawValue) else { return }
         Log.app.error("Update check stopped: \(error.localizedDescription, privacy: .public)")
+    }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        status = .downloading(version: item.displayVersionString, bytes: item.contentLength)
+        markChecked()
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        status = .idle
+        markChecked()
+    }
+
+    func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: any Error) {
+        Log.app.error("Update download failed: \(error.localizedDescription, privacy: .public)")
+        status = .failed(offline: Self.isOffline(error))
+    }
+
+    /// Every check ends here, the daily one and Check for updates alike.
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        if let error, (error as NSError).code != Int(SUError.noUpdateError.rawValue) {
+            status = .failed(offline: Self.isOffline(error))
+        } else if case .checking = status {
+            status = .idle
+        } else if case .downloading = status, readyVersion != nil {
+            status = .idle
+        }
+    }
+
+    // MARK: - Check for updates
+
+    /// Settings' Check for updates: the same quiet check as the daily one, now. A newer
+    /// version downloads by itself and the badge appears; nothing else asks anything.
+    func checkNow() {
+        guard let updater, readyVersion == nil else { return }
+        switch status {
+        case .checking, .downloading, .blocked: return
+        case .idle, .failed: break
+        }
+        status = .checking
+        updater.updater.checkForUpdatesInBackground()
+    }
+
+    private func markChecked() {
+        let now = Date()
+        lastChecked = now
+        UserDefaults.standard.set(now, forKey: Self.lastCheckedKey)
+    }
+
+    /// Couldn't reach GitHub at all, as opposed to something else going wrong.
+    private static func isOffline(_ error: any Error) -> Bool {
+        var current: NSError? = error as NSError
+        while let e = current {
+            if e.domain == NSURLErrorDomain { return true }
+            current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
+
+    /// `--show-update STATE` (see `start`).
+    private func pretend(_ state: String) {
+        let parts = state.split(separator: ":", maxSplits: 1).map(String.init)
+        let version = parts.count > 1 ? parts[1] : "1.3.4"
+        switch parts[0] {
+        case "checking": status = .checking
+        case "checked": lastChecked = Date()
+        case "downloading": status = .downloading(version: version, bytes: 42_000_000)
+        case "ready": readyVersion = version
+        case "offline": status = .failed(offline: true)
+        case "failed": status = .failed(offline: false)
+        case "blocked": status = .blocked
+        default: break
+        }
+        if lastChecked == nil, parts[0] != "blocked" { lastChecked = Date() }
     }
 
     // MARK: - Restarting

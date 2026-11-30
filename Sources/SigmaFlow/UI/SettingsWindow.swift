@@ -73,6 +73,7 @@ struct SettingsPage: View {
             case .data:
                 folderCard
                 dataCard
+                UpdatesCard()
             }
         }
         .onAppear {
