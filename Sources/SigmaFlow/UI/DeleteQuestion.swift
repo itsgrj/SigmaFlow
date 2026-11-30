@@ -92,7 +92,7 @@ struct DeleteQuestionView: View {
     private var preview: some View {
         VStack(alignment: .leading, spacing: DS.Space.base) {
             picture
-                .frame(width: DS.Material.questionThumbWidth, height: DS.Material.questionThumbHeight)
+                .frame(width: DS.Material.questionThumbWidth, height: pictureHeight)
             Text(facts.previewTitle)
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.ink)
@@ -147,18 +147,52 @@ struct DeleteQuestionView: View {
                     .padding(.horizontal, DS.Space.base)
                     .padding(.vertical, DS.Space.snug)
             }
-        case .words(let shown, let more):
+        case .words(let fixes, let more):
+            // Each fix as heard and as written, “ad manager” → “ADManager” (Gokul, 30 Nov
+            // 2026). More than fit run on past the box's foot and fade out there, so the box
+            // reads as the top of a longer list; no "and 62 more" line pretending to be a fix.
             Tile(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: DS.Space.hair) {
-                    ForEach(shown, id: \.self) { Text($0).foregroundStyle(DS.Color.inkSecondary) }
-                    if more > 0 { Text("and \(more.formatted()) more").foregroundStyle(DS.Color.dim) }
+                // Each line keeps its full height (a long pair wraps, never "AD…") and the
+                // list runs past the box, which clips it.
+                VStack(alignment: .leading, spacing: DS.Space.snug) {
+                    ForEach(Array(fixes.enumerated()), id: \.offset) { _, fix in
+                        fixLine(fix).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .font(DS.Font.caption)
-                .lineLimit(1)
                 .padding(.horizontal, DS.Space.base)
                 .padding(.vertical, DS.Space.snug)
+                // The box's exact size: a flexible frame would grow to the whole list and
+                // carry the fade below the box, out of sight.
+                .frame(width: DS.Material.questionThumbWidth, height: DS.Material.questionWordsHeight, alignment: .topLeading)
+                .clipped()
+                .mask {
+                    // Only the mask's opacity counts; it fades the words, it paints nothing.
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .black.opacity(more > 0 ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: DS.Material.questionFade)
+                    }
+                }
             }
         }
+    }
+
+    /// The box is taller for a list of fixes than for a picture: four or so show before
+    /// the fade.
+    private var pictureHeight: CGFloat {
+        if case .words = facts.preview { return DS.Material.questionWordsHeight }
+        return DS.Material.questionThumbHeight
+    }
+
+    /// “heard” → “written”, the written word brighter; a plain term is just “written”.
+    private func fixLine(_ fix: DeleteFacts.Fix) -> Text {
+        let written = Text("\u{201C}\(fix.write)\u{201D}").foregroundStyle(DS.Color.ink)
+        guard !fix.hear.isEmpty else { return written }
+        return Text("\u{201C}\(fix.hear)\u{201D}").foregroundStyle(DS.Color.inkSecondary)
+            + Text(" \u{2192} ").foregroundStyle(DS.Color.dim)
+            + written
     }
 
     // MARK: Right: what happens
@@ -264,12 +298,19 @@ struct DeleteFacts {
         case stack(icon: String)
         case picture(URL)
         case quote(String)
-        case words([String], more: Int)
+        /// Learned fixes: the first few, and how many more run on past the box.
+        case words([Fix], more: Int)
     }
 
     struct Chip {
         let icon: String
         let text: String
+    }
+
+    /// One learned rule: what the engine heard (empty for a plain term) and what is typed.
+    struct Fix {
+        let hear: String
+        let write: String
     }
 
     var preview: Preview
@@ -429,7 +470,10 @@ struct DeleteFacts {
     private static func learned(_ entries: [DictionaryEntry]) -> DeleteFacts {
         let all = DictionaryStore.shared.entries.count
         let own = max(0, all - entries.count)
-        let shown = Array(entries.prefix(DS.Material.questionNames)).map(\.write)
+        // More than the box holds, so the last ones run into its fade.
+        let shown = entries.prefix(DS.Material.questionFixes).map {
+            Fix(hear: $0.kind == .correction ? $0.hear : "", write: $0.write)
+        }
         var explanation = "SigmaFlow learned these from words you fixed. Deleting takes them out of your dictionary, not into the Trash."
         if own > 0 { explanation += " The \(own.formatted()) you added yourself stay." }
         explanation += " Undo works for a few seconds after."

@@ -296,6 +296,11 @@ enum DS {
         static let questionSideThumb: CGFloat = 52
         static let questionNames: Int = 3
         static let questionQuoteLines: Int = 5
+        /// Learned fixes on the left: a taller box, as many as might show, and the fade at
+        /// its foot that says the list goes on.
+        static let questionWordsHeight: CGFloat = 140
+        static let questionFixes: Int = 8
+        static let questionFade: CGFloat = 64
         /// Ask Claude (docs/mockups/ask-claude.html, 1B 4C; Figma 3.21 and 3.24): the bar
         /// along the foot of Meetings and Conversations until Claude has SigmaFlow, and the
         /// questions under Ask Claude on a transcript.
