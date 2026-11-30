@@ -123,3 +123,7 @@ Square since 28 Nov 2026.
 - 30 Nov 2026: Delete all learned asks first ("Delete all 65 learned words?", the delete
   question) and the Dictionary footer then reads "65 learned words deleted" with Undo for
   six seconds, as Meetings does. Built in the app first; not drawn here yet.
+- 30 Nov 2026: the delete question says what leaves the Mac (Explorations, "Delete question:
+  five directions", option 3, with every kind of delete in its second row). Built and shipped;
+  this file's Delete question master and the screens that use it still show the old small
+  card and are next to redraw from that page.
