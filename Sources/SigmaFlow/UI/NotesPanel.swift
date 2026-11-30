@@ -265,17 +265,22 @@ private struct NotesLineView: View {
             case .tamilPending:
                 TamilWaiting(blocks: Int(line.length / DS.Material.notesBlockPace) + 1)
             case .tamil:
-                // A new view, so the Tamil words come in rather than swap in silently; once
-                // they have, a scroll back finds them settled.
-                WordFlowText(target: line.text, paced: false, returning: !justLanded)
+                // A new view, so the Tamil words come in rather than swap in silently. They
+                // come in one by one, like a spoken English line, not as one block (Gokul,
+                // 30 Nov 2026); once they have, a scroll back finds them settled.
+                WordFlowText(target: line.text, paced: isLanding, returning: !isLanding)
                     .id(line.language)
             }
         }
     }
 
-    private var justLanded: Bool {
+    /// The Tamil words are still coming in. Long enough for every word at the flow's pace,
+    /// and the last one's entrance: a redraw with `paced` false would show the rest at once.
+    private var isLanding: Bool {
         guard let landed = line.landed else { return false }
-        return Date().timeIntervalSince(landed) < DS.Motion.wordFlow * 2
+        let words = line.text.split(separator: " ", omittingEmptySubsequences: true).count
+        let dripping = Double(words) * DS.Motion.wordPace + DS.Motion.wordFlow * 2
+        return Date().timeIntervalSince(landed) < dripping
     }
 }
 

@@ -41,7 +41,8 @@ struct NoteLine: Identifiable, Hashable, Sendable {
 /// and the English model has caught up with it, its audio goes to `LanguageCheck`; a line
 /// that is Tamil is heard again whole by IndicConformer (`TamilSpeech`) and its English
 /// guess is replaced. While a line is spoken it is checked every 2.5 s; once surely Tamil,
-/// its English guess gives way to grey blocks until the Tamil lands.
+/// its English guess gives way to grey blocks until the Tamil lands. A held line whose
+/// speaker turns to English without a pause is split there (`checkSwitch`).
 actor NotesTranscriber {
     /// A silence this long ends a line: someone else is about to talk. A second, shorter
     /// than a meeting's 1.5 (Gokul, 16 Oct 2026).
@@ -73,6 +74,11 @@ actor NotesTranscriber {
     /// Speech probability that opens a line. Silero's own default is 0.85, which missed
     /// quiet voices across a room.
     private static let voiceThreshold: Float = 0.5
+    /// A held line is split when this much of its newest caught-up speech is confident
+    /// English: at least `switchWords` pieces at `confident` or above on average, and the
+    /// check not surely Tamil. Parakeet writes nothing, or unsure guesses, for Tamil.
+    private static let switchWindow: Double = 4
+    private static let switchWords = 6
 
     private let onLines: @Sendable (_ lines: [NoteLine], _ revision: Int) -> Void
     private var manager: StreamingUnifiedAsrManager?
@@ -102,6 +108,14 @@ actor NotesTranscriber {
         var end: Double?
         /// How much of the line the next early check waits for.
         var nextCheck = NotesTranscriber.earlyCheck
+        /// Every piece Parakeet wrote for the line, so a held line can be split where the
+        /// speaker turned to English, each half keeping its own words.
+        var pieces: [Piece] = []
+    }
+    private struct Piece {
+        let time: Double
+        let confidence: Float
+        let text: String
     }
     private var tallies: [Int: Tally] = [:]
     /// Lines being decided, and the work deciding them.
@@ -263,6 +277,7 @@ actor NotesTranscriber {
         guard tallies[id] != nil else { return }
         tallies[id]?.confidence += token.confidence
         tallies[id]?.count += 1
+        tallies[id]?.pieces.append(Piece(time: token.startTime, confidence: token.confidence, text: token.token))
     }
 
     /// What the card shows: a line with nothing to say yet (noise, or a voice still
@@ -286,10 +301,10 @@ actor NotesTranscriber {
     /// While a line is spoken, every 2.5 s: if it is surely Tamil already, hide the English
     /// guess now rather than show it and swap it later.
     private func checkEarly() {
-        guard let id = open, lines[id].language == .english, let tally = tallies[id],
-              heard - lines[id].start >= tally.nextCheck else { return }
+        guard let id = open, let tally = tallies[id], heard - lines[id].start >= tally.nextCheck else { return }
         tallies[id]?.nextCheck = heard - lines[id].start + Self.earlyCheck
-        guard let audio = Self.raised(slice(from: lines[id].start - Self.lead, to: heard)) else { return }
+        if lines[id].language == .tamilPending { return checkSwitch(id, tally) }
+        guard lines[id].language == .english, let audio = Self.raised(slice(from: lines[id].start - Self.lead, to: heard)) else { return }
         Task {
             guard let chance = try? await LanguageCheck.shared.tamilChance(audio), chance >= Self.sureTamil else { return }
             self.hold(id)
@@ -303,6 +318,56 @@ actor NotesTranscriber {
         publish()
         // The line will want IndicConformer when it ends; load it now.
         Task { try? await TamilSpeech.shared.prepare { _ in } }
+    }
+
+    /// A line held as Tamil whose speaker has turned to English without a pause. It said
+    /// TRANSCRIBING TAMIL through all of the English and then, decided whole, came out
+    /// English with the Tamil lost (Gokul's 30 Nov conversation, line 00:14, held 17 s). Its
+    /// newest speech Parakeet has caught up with is read by Parakeet's own confidence: the
+    /// language check never hears Indian English as English, so it only gets a veto.
+    private func checkSwitch(_ id: Int, _ tally: Tally) {
+        let to = heard - Self.catchUp / 2
+        let from = to - Self.switchWindow
+        // Keep the Tamil it was held for: a split leaves at least one early check's worth.
+        guard from >= lines[id].start + Self.earlyCheck else { return }
+        let recent = tally.pieces.filter { $0.time >= from && $0.time < to }
+        guard recent.count >= Self.switchWords,
+              recent.map(\.confidence).reduce(0, +) / Float(recent.count) >= Self.confident,
+              let audio = Self.raised(slice(from: from, to: to)) else { return }
+        Task {
+            let chance = (try? await LanguageCheck.shared.tamilChance(audio)) ?? 0
+            guard chance < Self.sureTamil else { return }
+            self.split(id, at: from)
+        }
+    }
+
+    /// Ends a held line where the English began and opens the next one there, each with the
+    /// words spoken in it. The Tamil half is decided as soon as it has caught up.
+    private func split(_ id: Int, at time: Double) {
+        guard open == id, lines[id].language == .tamilPending, deciding[id] == nil,
+              let tally = tallies[id] else { return }
+        let before = tally.pieces.filter { $0.time < time }
+        let after = tally.pieces.filter { $0.time >= time }
+        close(id, at: time)
+        begin(at: time)
+        let next = lines.count - 1
+        lines[id].text = Self.joined(before)
+        tallies[id]?.pieces = before
+        tallies[id]?.confidence = before.map(\.confidence).reduce(0, +)
+        tallies[id]?.count = before.count
+        lines[next].text = Self.joined(after)
+        tallies[next]?.pieces = after
+        tallies[next]?.confidence = after.map(\.confidence).reduce(0, +)
+        tallies[next]?.count = after.count
+        lastLine = next
+        publish()
+    }
+
+    /// Pieces as `add` writes them, without the space or the punctuation a split can leave
+    /// in front (", but the thing is").
+    private static func joined(_ pieces: [Piece]) -> String {
+        let text = pieces.map(\.text).joined()
+        return String(text.drop { $0.isWhitespace || ",.;:".contains($0) })
     }
 
     /// Lines that ended long enough ago for their last English words to have arrived.

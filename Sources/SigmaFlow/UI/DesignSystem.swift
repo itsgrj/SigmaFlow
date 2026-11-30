@@ -824,6 +824,9 @@ enum DS {
         /// The word entrance: blur into focus while dictating, quicker when the final text lands.
         static let wordFlow: TimeInterval = 0.34
         static let wordFlush: TimeInterval = 0.2
+        /// One word released every this long (`WordFlowText`), so text arrives at a steady
+        /// human pace; a landed Tamil line on the notes card drips at the same pace.
+        static let wordPace: TimeInterval = 0.13
         /// The sample dictation the overlay tiles play until someone holds Hold to talk: the
         /// first word after `demoLead`, one more every `demoWordPace`, release at
         /// `demoRecord`, pasted at `demoProcess`, round again at `demoCycle`.

@@ -72,7 +72,7 @@ struct WordFlowText: View {
         }
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(130))
+                try? await Task.sleep(for: .seconds(DS.Motion.wordPace))
                 dripOne()
             }
         }

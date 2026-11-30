@@ -585,6 +585,17 @@ Built in steps, each installed for Gokul to try: (1) the card, live English, Sto
   On that meeting: 55 of 68 lines
   Tamil, the first line matching the saved transcript; English recordings: 0 lines Tamil.
   740 s decoded in 48 s, 274 MB peak. Audio is kept only back to the oldest undecided line.
+  **A held line that turns to English is split** (30 Nov 2026, `checkSwitch`): with no pause
+  between, one line was Tamil then English, said TRANSCRIBING TAMIL through 17 s of English
+  and came out English with the Tamil lost. Every 2.5 s a held line's newest caught-up 4 s is
+  read by Parakeet's confidence (6+ pieces at 0.85+), the language check only vetoing at 0.9+
+  (it never hears Indian English as English); then the line ends there and the English goes
+  on as a new line. On that recording the Tamil half landed 7.7 s after being held; 8 min of
+  the 13 Nov Tamil meeting split once, where the speaker really turned to English.
+  A landed Tamil line drips in a word at a time like English (`DS.Motion.wordPace`).
+  `SigmaFlow --notes-check AUDIO` plays a 16 kHz mono recording into the live transcriber at
+  real speed and prints each line's language changes; run it from a copy of the staged
+  bundle (LanguageCheck ships inside it, and any `make install` pkills it).
 - `NotesPanel` never becomes key, like the HUD: the app in front keeps the keyboard. Fixed
   width, the height is the user's (the bar at the bottom), the status row drags it; it reopens
   where it was left for the rest of that run. Pause stops writing and feeding, so the file and
