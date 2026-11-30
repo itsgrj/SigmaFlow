@@ -122,8 +122,11 @@ Square since 28 Nov 2026.
   chooser says OpenRouter.
 - 30 Nov 2026: Delete all learned asks first ("Delete all 65 learned words?", the delete
   question) and the Dictionary footer then reads "65 learned words deleted" with Undo for
-  six seconds, as Meetings does. Built in the app first; not drawn here yet.
+  six seconds, as Meetings does. Drawn as Dictionary / List / Learned deleted. Delete all
+  learned sits in its own row at the card's foot on the right, like every page's delete, on
+  every Dictionary screen, the List card master and the learning flow.
 - 30 Nov 2026: the delete question says what leaves the Mac (Explorations, "Delete question:
-  five directions", option 3, with every kind of delete in its second row). Built and shipped;
-  this file's Delete question master and the screens that use it still show the old small
-  card and are next to redraw from that page.
+  five directions", option 3). The Overlay kit's "In the window" section holds a master per
+  kind (meeting, several meetings, conversation, photo just opened, dictations, all learned,
+  each fix as “heard” → “written” fading out past the box), and Meetings / Transcript /
+  Delete question uses the meeting one.
