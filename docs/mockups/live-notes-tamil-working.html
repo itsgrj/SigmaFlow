@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transcribing Tamil</title>
+<style>
+@font-face{font-family:Pixel;src:url("../../Resources/Fonts/GeistPixel-Square.ttf")}
+@font-face{font-family:GMono;src:url("../../Resources/Fonts/GeistMono-Regular.otf")}
+@font-face{font-family:Geist;src:url("../../Resources/Fonts/Geist-Regular.otf")}
+:root{
+ --ink:#ededed;--ink2:#a1a1a1;--dim:#8f8f8f;
+ --border:rgba(255,255,255,.145);--strong:rgba(255,255,255,.20);--fill:rgba(255,255,255,.06);--sel:rgba(255,255,255,.10);
+ --hud:rgba(22,22,24,.92);--green:#30d158;
+ --pixel:Pixel,GMono,monospace;--mono:GMono,ui-monospace,monospace;--geist:Geist,-apple-system,sans-serif;
+ --tamil:"Tamil Sangam MN","Tamil MN",Pixel,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#141414;color:var(--ink);font-family:var(--geist);font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--ink2)}
+.review{max-width:1340px;margin:auto;padding:34px 30px 60px}
+.review h1{font-size:22px;font-weight:500;margin:0 0 8px}
+.review h2{font-size:15px;font-weight:500;margin:40px 0 10px}
+.lead{color:var(--ink2);line-height:1.55;max-width:960px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px}
+.desk{background:#2a2d33;border-radius:10px;padding:12px;border:1px solid var(--border)}
+.switch{display:flex;align-items:center;gap:8px;margin:18px 0 22px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+.switch button{border:1px solid var(--border);background:none;border-radius:6px;padding:5px 10px;color:var(--ink2);font-size:13px}
+.switch button.on{background:var(--sel);color:var(--ink);border-color:var(--strong)}
+.switch .gap{width:18px}
+.opt h3{font-size:14px;font-weight:500;margin:0 0 4px}
+.opt h3 b{font:500 11px var(--mono);color:var(--dim);margin-right:8px}
+.opt p{font-size:13px;line-height:1.5;color:var(--ink2);margin:0 0 12px;min-height:58px}
+.opt .from{font-size:12px;color:var(--dim);margin:10px 0 0;min-height:0}
+.refs{color:var(--ink2);line-height:1.7;font-size:13px;margin:0;padding-left:18px}
+
+/* the card, as NotesPanel draws it */
+.panel{width:100%;max-width:400px;height:300px;margin:auto;background:var(--hud);border:1px solid var(--strong);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.prow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.eyebrow{font:11px var(--pixel);letter-spacing:.08em;text-transform:uppercase}
+.timer{font:12px var(--mono);color:var(--ink2)}
+.meter{display:flex;gap:3px}
+.meter i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.18)}
+.meter i.on{background:var(--green)}
+.pb{margin-left:auto;display:flex;gap:6px}
+.pb span{height:26px;padding:0 9px;border-radius:5px;border:1px solid var(--strong);background:var(--fill);font:12px var(--pixel);display:inline-flex;align-items:center}
+.lines{flex:1;padding:10px 14px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.line{display:flex;gap:12px;padding:6px 0;font:14px/1.5 var(--pixel)}
+.line .t{width:46px;flex:0 0 46px;font:11px/2 var(--mono);color:var(--dim)}
+.line .w{flex:1;min-width:0}
+.line .ta{font-family:var(--tamil);line-height:1.65}
+.word{display:inline-block;margin-right:.3em;transition:opacity .34s ease-out,filter .34s ease-out,transform .34s ease-out}
+.word.in{opacity:0;filter:blur(3px);transform:translateY(3px)}
+
+/* the label */
+.label{display:flex;align-items:center;gap:8px;font:11px/18px var(--pixel);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.label.ta{font-family:var(--tamil);letter-spacing:0;text-transform:none;font-size:12px}
+.label .secs{font:11px var(--mono);letter-spacing:0;color:var(--dim);text-transform:none}
+.label i{font-style:normal}
+
+/* blocks, as today */
+.blocks{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}
+.blocks i{display:block;height:9px;border-radius:2px;background:#fff;position:relative;overflow:hidden}
+.blocks i b{position:absolute;inset:0 auto 0 0;background:#fff;opacity:.22}
+
+/* 03: pixels */
+.pix{display:flex;flex-wrap:wrap;gap:3px;padding-top:7px}
+.pix i{width:4px;height:4px;border-radius:1px;background:#fff}
+
+/* 04: Tamil letters turning over */
+.turn{display:flex;flex-wrap:wrap;gap:2px 10px;padding-top:2px;font:14px/1.65 var(--tamil);color:var(--ink)}
+
+/* 06: the grid */
+.g3{display:grid;grid-template-columns:repeat(3,3px);gap:2px;flex:0 0 auto}
+.g3 i{width:3px;height:3px;background:#fff}
+</style>
+</head>
+<body><main class="review">
+
+<h1>Transcribing Tamil: show that SigmaFlow is working</h1>
+<p class="lead"><b>Picked, 30 Nov 2026:</b> the words TRANSCRIBING TAMIL over the blocks, as here, with Jakub Antalik's Searching thinking orb from libraries.dev at 20 pt in place of these six motions (Sources/ThinkingOrbsKit).</p>
+<p class="lead">Today a Tamil line shows only grey blocks until IndicConformer has heard it (round 1 C, 16 Oct). Round 2 tried a quiet word beside them and dropped it. You've now asked for the word back: with nothing moving and no word, the card looks stuck, and someone may stop talking or close it.</p>
+<p class="lead">Every card below says <b>Transcribing Tamil</b> and adds one small motion. Each motion is flat, solid cells changing brightness one at a time: no gradient, nothing blinking on and off, no three dots (round 1 found three dots read as stopped). Each card plays the same 15 seconds: English, then 6 seconds of Tamil, about 2 seconds while the model works, then the Tamil lands.</p>
+
+<div class="switch"><span>The words</span>
+ <button data-l="0" class="on">Transcribing Tamil</button>
+ <button data-l="1">Writing it in Tamil</button>
+ <button data-l="2">தமிழில் எழுதுகிறது</button>
+ <span class="gap"></span><span>Speed</span>
+ <button data-s="1" class="on">Real time</button><button data-s="0.35">Slow</button>
+</div>
+
+<section class="grid">
+ <div class="opt"><h3><b>01</b>A wave runs through the blocks</h3>
+  <p>The words sit above the blocks. A brighter block moves left to right, one block at a time, about once a second, the way a skeleton shimmers, but stepped.</p>
+  <div class="desk"><div class="panel" id="p1"></div></div>
+  <p class="from">From Chronicle's "Creating storyline" over its skeleton, and Codecademy's "Generating".</p></div>
+
+ <div class="opt"><h3><b>02</b>The words shimmer, letter by letter</h3>
+  <p>The blocks stay still, as today. The words carry the motion: a light passes along them one letter at a time, like "Thinking" in Claude and ChatGPT.</p>
+  <div class="desk"><div class="panel" id="p2"></div></div>
+  <p class="from">From Perplexity's and X's "Thinking" lines.</p></div>
+
+ <div class="opt"><h3><b>03</b>Pixels at work</h3>
+  <p>The blocks become a field of tiny pixel cells, the meter's size, each slowly getting brighter and dimmer on its own. Most like a machine working, and the most Geist Pixel.</p>
+  <div class="desk"><div class="panel" id="p3"></div></div>
+  <p class="from">From Google AI Studio's lit grid cells and Render's pixel terminal.</p></div>
+
+ <div class="opt"><h3><b>04</b>Tamil letters turning over</h3>
+  <p>In place of blocks, dim Tamil letters keep changing where the words will go, then the real line lands in their place. It shows Tamil without having to read the label.</p>
+  <div class="desk"><div class="panel" id="p4"></div></div>
+  <p class="from">A decode reveal, done in the language being heard.</p></div>
+
+ <div class="opt"><h3><b>05</b>The blocks fill as if written</h3>
+  <p>Each block fills from the left in a lighter grey, one after another, then they all start again. It looks like writing in progress, but it doesn't follow the model's real progress.</p>
+  <div class="desk"><div class="panel" id="p5"></div></div>
+  <p class="from">From GoFundMe's line filling in while it writes titles.</p></div>
+
+ <div class="opt"><h3><b>06</b>A small grid and a clock</h3>
+  <p>A 3×3 pixel grid turns beside the words, and the seconds count up after them. A clock that keeps moving is the clearest sign nothing is stuck.</p>
+  <div class="desk"><div class="panel" id="p6"></div></div>
+  <p class="from">X's 3×3 "Thinking" grid, and Perplexity's seconds counter.</p></div>
+</section>
+
+<h2>Where these came from (Mobbin)</h2>
+<ul class="refs">
+ <li><a href="https://mobbin.com/screens/7e30f94f-517e-425e-83f6-40511534cbab">Fireflies</a>: "Transcribing meeting in Chinese". Naming the language is normal, and reassuring.</li>
+ <li><a href="https://mobbin.com/screens/fbeab89c-f418-442b-9fa2-ba67efa47c56">Chronicle</a> and <a href="https://mobbin.com/screens/e8de6a80-06d2-4b88-b6ce-655e9ba2a8f8">Codecademy</a>: a short status line above a skeleton (01).</li>
+ <li><a href="https://mobbin.com/screens/2460ef6c-5f63-45c8-8f73-8e95f3d904b7">Perplexity</a>: "Thinking" with seconds at the right (02, 06).</li>
+ <li><a href="https://mobbin.com/screens/1688ef68-f792-4a8d-9f17-2f85370835cc">X</a>: a small dot grid beside "Thinking" (06).</li>
+ <li><a href="https://mobbin.com/screens/73a04fd2-7de1-44ac-b9f6-f37e42575372">Google AI Studio</a> and <a href="https://mobbin.com/screens/e0a1a3a2-c54c-4f35-a17b-5a34082e6fa0">Render</a>: lit cells and pixel type for work in the background (03).</li>
+ <li><a href="https://mobbin.com/screens/5c90fe7d-feb7-4306-91a2-91566c886cce">GoFundMe</a>: a skeleton line filling while it writes (05).</li>
+ <li><a href="https://mobbin.com/screens/74fd3e6d-c80f-4a55-b92d-54a89f722a43">Heidi</a>: "Transcribing your session". Plain words, no spinner.</li>
+</ul>
+</main>
+
+<script>
+const ENGLISH='So everything should be ready by Friday, the deck and the list.';
+const TAMIL='சரி, நான் ஸ்லைட்ஸ் எல்லாம் செவ்வாய்க்குள்ள அனுப்பிடறேன்.';
+const LETTERS='அஆஇஈஉஊஎஏஐஒஓகஙசஞடணதநபமயரலவழளறன'.split('');
+const LABELS=['Transcribing Tamil','Writing it in Tamil','தமிழில் எழுதுகிறது'];
+const WIDTHS=[38,52,30,64,44,58,36,70,48];
+const T={englishEnd:3.2,tamilStart:3.6,tamilEnd:9.6,land:12.0,loop:15.5};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const clock=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const hash=(a,b=0)=>{let x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x)};
+const smooth=(i,t,rate)=>{const k=t*rate+hash(i)*9,f=k-Math.floor(k),e=f*f*(3-2*f);return hash(i,Math.floor(k))*(1-e)+hash(i,Math.floor(k)+1)*e};
+// a bump that travels along a row of cells: 0..1 for cell i
+function wave(i,t,{speed=1,spacing=.18,period=2.2}={}){
+ let f=((t*speed-i*spacing)%period+period)%period;return f<1?(1-Math.cos(2*Math.PI*f))/2:0}
+
+let LANG=0,SPEED=1,clockT=0,last=performance.now();
+function label(inner){const ta=LANG===2;return `<span class="label${ta?' ta':''}">${inner??esc(LABELS[LANG])}</span>`}
+function shimmerLabel(t){
+ const txt=LABELS[LANG];const ta=LANG===2;
+ const chars=ta?[...new Intl.Segmenter('ta',{granularity:'grapheme'}).segment(txt)].map(s=>s.segment):[...txt];
+ return label(`<span>${chars.map((c,i)=>{const a=.55+.45*wave(i,t,{speed:1.4,spacing:.09,period:2.4});return c===' '?' ':`<i style="opacity:${a.toFixed(2)};color:var(--ink)">${esc(c)}</i>`}).join('')}</span>`)}
+function meter(t,speaking){
+ const level=speaking?4+Math.floor(hash(Math.floor(t*8))*8):(t<T.englishEnd?5+Math.floor(hash(Math.floor(t*8),2)*6):1);
+ return `<span class="meter">${Array.from({length:6},(_,i)=>`<i class="${i<level/2?'on':''}"></i>`).join('')}</span>`}
+function count(spoken){return Math.floor(spoken/1.0)+1}
+
+function blocks(n,alphaOf,fillOf){
+ return `<span class="blocks">${WIDTHS.slice(0,n).map((w,i)=>`<i style="width:${w}px;background:rgba(255,255,255,${alphaOf(i).toFixed(3)})">${fillOf?`<b style="width:${(fillOf(i)*100).toFixed(1)}%"></b>`:''}</i>`).join('')}</span>`}
+
+function pending(id,t,spoken){
+ const n=count(spoken);
+ switch(id){
+ case 'p1': return label()+blocks(n,i=>.13+.17*wave(i,t,{speed:1.6,spacing:.32,period:Math.max(2.2,n*.32+1)}));
+ case 'p2': return shimmerLabel(t)+blocks(n,()=>.16);
+ case 'p3':{
+  const cells=Math.round(WIDTHS.slice(0,n).reduce((a,b)=>a+b+6,0)/7);
+  return label()+`<span class="pix">${Array.from({length:cells},(_,i)=>`<i style="opacity:${(.10+.42*Math.pow(smooth(i,t,1.6),2)).toFixed(3)}"></i>`).join('')}</span>`}
+ case 'p4':{
+  const ws=WIDTHS.slice(0,n).map((w,i)=>{const len=Math.max(2,Math.round(w/13));
+   return `<span>${Array.from({length:len},(_,j)=>LETTERS[Math.floor(hash(i*7+j,Math.floor(t*3.2+hash(i,j)*3))*LETTERS.length)]).join('')}</span>`});
+  return label()+`<span class="turn" style="opacity:.32">${ws.join('')}</span>`}
+ case 'p5':{
+  const per=.45,cyc=n*per+.6,f=(t%cyc);
+  return label()+blocks(n,()=>.13,i=>Math.max(0,Math.min(1,(f-i*per)/per)))}
+ case 'p6':{
+  const ring=[0,1,2,5,8,7,6,3],head=Math.floor(t*9)%8;
+  const cells=Array.from({length:9},(_,c)=>{const d=(head-ring.indexOf(c)+8)%8;const a=c===4?.12:[.9,.5,.28][d]??.12;return `<i style="opacity:${a}"></i>`}).join('');
+  const secs=Math.floor(spoken+(t>=T.tamilEnd?t-T.tamilEnd:0));
+  return label(`<span class="g3">${cells}</span><span>${esc(LABELS[LANG])}</span><span class="secs">${secs}s</span>`)+blocks(n,()=>.16)}
+ }}
+
+function render(id,t){
+ const speaking=t>=T.tamilStart&&t<T.tamilEnd;
+ const waiting=t>=T.tamilStart&&t<T.land;
+ const spoken=Math.min(t,T.tamilEnd)-T.tamilStart;
+ const words=ENGLISH.split(' ');const ne=Math.min(words.length,Math.floor(t/0.2)+1);
+ const eng=words.slice(0,ne).map((w,i)=>`<span class="word" data-k="e${i}">${esc(w)}</span>`).join('');
+ let tamil='';
+ if(t>=T.land)tamil=`<span class="w ta">${TAMIL.split(' ').map((w,i)=>`<span class="word" data-k="t${i}">${esc(w)}</span>`).join('')}</span>`;
+ else if(waiting)tamil=`<span class="w">${pending(id,t,spoken)}</span>`;
+ const lines=`<div class="line"><span class="t">00:59</span><span class="w">${eng}</span></div>`+
+  (t>=T.tamilStart?`<div class="line"><span class="t">01:06</span>${tamil}</div>`:'');
+ const el=document.getElementById(id);
+ const seen=new Set([...el.querySelectorAll('.word')].map(w=>w.dataset.k));
+ el.innerHTML=`<div class="prow"><span class="dot"></span><span class="eyebrow">Rec</span><span class="timer">${clock(52+t)}</span>${meter(t,speaking)}<span class="pb"><span>❙❙</span><span>Stop</span></span></div><div class="lines">${lines}</div>`;
+ if(SPEED>0)el.querySelectorAll('.word').forEach(w=>{if(!seen.has(w.dataset.k)){w.classList.add('in');requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.remove('in')))}});
+}
+document.addEventListener('click',e=>{
+ const l=e.target.closest('[data-l]'),s=e.target.closest('[data-s]');
+ if(l){LANG=+l.dataset.l;document.querySelectorAll('[data-l]').forEach(x=>x.classList.toggle('on',x===l))}
+ if(s){SPEED=+s.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x===s))}});
+// ?t=7 holds every card at that second (for still pictures of the page)
+const HOLD=new URLSearchParams(location.search).get('t');
+if(HOLD!==null){clockT=+HOLD;SPEED=0}
+let lastDraw=0;
+function frame(now){
+ clockT+=(now-last)/1000*SPEED;last=now;
+ if(now-lastDraw>33){lastDraw=now;const t=clockT%T.loop;for(const id of ['p1','p2','p3','p4','p5','p6'])render(id,t)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body></html>

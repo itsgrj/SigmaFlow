@@ -561,7 +561,11 @@ Built in steps, each installed for Gokul to try: (1) the card, live English, Sto
   every 2.5 s; once surely Tamil, its English guess gives way to grey blocks, one per second
   of speech, until the Tamil lands (2.5 s alone is too little: 0.00 at 2.5 s for a line that
   was 0.93 whole). Three dots read as stopped; the blocks, with no word saying Tamil, were
-  Gokul's pick ([docs/mockups/live-notes-tamil-wait.html](docs/mockups/live-notes-tamil-wait.html), round 1 C). On that meeting: 55 of 68 lines
+  Gokul's pick ([docs/mockups/live-notes-tamil-wait.html](docs/mockups/live-notes-tamil-wait.html), round 1 C). Since 30 Nov 2026 (Gokul: blocks alone looked
+  stopped) the blocks sit under a turning orb and TRANSCRIBING TAMIL: Jakub Antalik's Searching
+  thinking orb at 20 pt, MIT, copied in from libraries.dev as `Sources/ThinkingOrbsKit` (its
+  README says which commit and why it is not a SwiftPM dependency; never edit it in place).
+  On that meeting: 55 of 68 lines
   Tamil, the first line matching the saved transcript; English recordings: 0 lines Tamil.
   740 s decoded in 48 s, 274 MB peak. Audio is kept only back to the oldest undecided line.
 - `NotesPanel` never becomes key, like the HUD: the app in front keeps the keyboard. Fixed

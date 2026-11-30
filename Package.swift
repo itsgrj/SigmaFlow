@@ -37,10 +37,20 @@ let package = Package(
             path: "Sources/SigmaFlowDictionary",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Jakub Antalik's thinking orbs (MIT), copied in from libraries.dev at a fixed commit;
+        // Sources/ThinkingOrbsKit/README.md says from where and why it is not a dependency.
+        // The live notes card's Tamil line uses it.
+        .target(
+            name: "ThinkingOrbsKit",
+            path: "Sources/ThinkingOrbsKit",
+            exclude: ["LICENSE", "README.md"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .executableTarget(
             name: "SigmaFlow",
             dependencies: [
                 "SigmaFlowDictionary",
+                "ThinkingOrbsKit",
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXVLM", package: "mlx-swift-lm"),

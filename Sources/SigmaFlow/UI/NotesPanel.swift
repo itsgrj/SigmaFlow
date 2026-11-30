@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ThinkingOrbsKit
 
 /// The live notes overlay (docs/mockups/live-notes.html): the dictation overlay's glass,
 /// grown into a card in the top right corner. Fixed width; the height is the user's, by
@@ -241,7 +242,8 @@ struct NotesView: View {
 /// One line: its time, then the words. The line being spoken now brings its words in the
 /// way the dictation overlay does (`WordFlowText`, Gokul 16 Oct 2026); earlier lines sit
 /// still, and come back settled when scrolled into view again. A line heard as Tamil while
-/// spoken shows grey blocks until IndicConformer has heard it, then lands whole.
+/// spoken shows TRANSCRIBING TAMIL over grey blocks until IndicConformer has heard it, then
+/// lands whole.
 private struct NotesLineView: View {
     let line: NoteLine
     let isLive: Bool
@@ -261,7 +263,7 @@ private struct NotesLineView: View {
             case .english:
                 WordFlowText(target: line.text, paced: isLive, returning: !isLive)
             case .tamilPending:
-                WordBlocks(count: Int(line.length / DS.Material.notesBlockPace) + 1)
+                TamilWaiting(blocks: Int(line.length / DS.Material.notesBlockPace) + 1)
             case .tamil:
                 // A new view, so the Tamil words come in rather than swap in silently; once
                 // they have, a scroll back finds them settled.
@@ -293,9 +295,30 @@ private struct ScreenLineView: View {
     }
 }
 
-/// A Tamil line still being heard: a grey block for every half second or so of speech, the
-/// way its words will fill the line (Gokul, 16 Oct 2026, round 1 C). Each block fades in;
-/// none of them moves after.
+/// A Tamil line still being heard: the Searching orb turning beside TRANSCRIBING TAMIL, over
+/// the blocks. Blocks alone looked stopped, and someone could stop talking or close the card
+/// (Gokul, 30 Nov 2026; docs/mockups/live-notes-tamil-working.html, then the orb from
+/// libraries.dev, Searching at 20 pt). The orb is Jakub Antalik's (Sources/ThinkingOrbsKit);
+/// a snapshot or Reduce motion gets its still frame, the one the Paper file draws.
+private struct TamilWaiting: View {
+    let blocks: Int
+    @Environment(\.isSnapshotting) private var isSnapshotting
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Space.tight) {
+            HStack(spacing: DS.Space.snug) {
+                ThinkingOrb(state: .searching, size: .px20, theme: .dark, paused: isSnapshotting)
+                    .accessibilityHidden(true)
+                Eyebrow("Transcribing Tamil")
+            }
+            WordBlocks(count: blocks)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A grey block for every second or so of speech, the way the Tamil words will fill the line
+/// (Gokul, 16 Oct 2026, round 1 C). Each block fades in; none of them moves after.
 private struct WordBlocks: View {
     let count: Int
 
@@ -310,9 +333,6 @@ private struct WordBlocks: View {
             }
         }
         .animation(.easeOut(duration: DS.Motion.wordFlow), value: count)
-        // Sits on the line where the first words would, the time beside its first row.
-        .padding(.top, DS.Space.tight + DS.Space.hair)
-        .alignmentGuide(.firstTextBaseline) { _ in DS.Space.tight + DS.Space.hair + DS.Material.notesBlockHeight }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
