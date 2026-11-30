@@ -27,7 +27,8 @@
   --radius-chip: 4px;
   --radius-control: 6px;
   --radius-card: 8px;
-  --pixel: Pixel, ui-monospace, monospace;
+  /* Tamil falls back to the face macOS gives it in the app, not Chrome's own pick. */
+  --pixel: Pixel, "Tamil Sangam MN", ui-monospace, monospace;
   --mono: GeistMono, ui-monospace, monospace;
 }
 

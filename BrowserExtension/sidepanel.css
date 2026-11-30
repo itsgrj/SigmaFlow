@@ -12,15 +12,63 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .recent { flex: 1; min-height: 0; overflow: auto; padding-top: 8px; }
 .recent-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; }
 
-.head { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
-.head .rec { gap: 8px; }
-.head .tools { display: flex; gap: 6px; margin-left: auto; }
-.live { display: flex; align-items: center; gap: 14px; }
-.thumb { width: 128px; height: 80px; border-radius: 4px; border: 1px solid var(--border); background: var(--editor) center / cover no-repeat; flex: 0 0 128px; }
-.live .site { font-size: 15px; }
-.scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px 16px 24px; }
-.line.speaking .words { color: var(--ink); }
-.line:not(.speaking) .words { color: var(--ink); }
 
 .center { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 24px; }
 .center .note { font-size: 13px; line-height: 18px; color: var(--ink2); }
+
+/* While recording, the panel is the Mac app's live notes card (UI/NotesPanel.swift), value
+   for value from DS: the glass as it reads over a light page (a panel can't see through),
+   the status row, then each line with its time in a 46 px column. */
+body.card { background: var(--notes-glass); }
+body.card .bar { border-bottom-color: var(--border); }
+:root { --notes-glass: rgb(84, 83, 85); --gauge-off: rgba(255, 255, 255, .14); }
+
+.n-status { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.n-glyph { width: 12px; height: 12px; display: flex; align-items: center; justify-content: center; flex: 0 0 12px; }
+.n-glyph i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); box-sizing: border-box; }
+.n-glyph.paused i { background: none; border: 1.5px solid var(--ink2); }
+.n-label { font-size: 12px; line-height: 16px; letter-spacing: .72px; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.n-clock { font-size: 13px; line-height: 17px; color: var(--ink); white-space: nowrap; }
+.n-meter { display: block; flex: 0 0 auto; }
+.n-tools { display: flex; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+.n-btn {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 26px; padding: 0 7px; border-radius: 6px; /* 8 px inside the 1 px edge, as strokeBorder draws */ cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--control); color: var(--ink);
+  font: 13px/17px var(--pixel);
+}
+.n-btn:hover { background: var(--hover); border-color: var(--border-strong); }
+.n-btn svg.i { width: 14px; height: 14px; }
+.n-btn.dimmed svg.i { opacity: .35; }
+
+.n-film { display: flex; align-items: center; gap: 12px; padding: 0 18px 14px; border-bottom: 1px solid var(--border); }
+.n-film .thumb { width: 128px; height: 80px; border-radius: 4px; border: 1px solid var(--border); background: var(--control) center / cover no-repeat; flex: 0 0 128px; }
+.n-film .site { font-size: 14px; line-height: 18px; color: var(--ink); }
+.n-head-filmed .n-status { border-bottom: 0; }
+
+.n-scroll { flex: 1; min-height: 0; overflow: auto; }
+.n-lines { display: flex; flex-direction: column; gap: 12px; padding: 12px 18px; }
+.n-line { display: flex; align-items: baseline; gap: 12px; }
+.n-line.screen { align-items: flex-start; }
+.n-time { width: 46px; flex: 0 0 46px; display: flex; flex-direction: column; gap: 8px; }
+.n-time .t { font: 11px/14px var(--mono); color: var(--dim); }
+.n-shot { display: block; object-fit: cover; border-radius: 4px; outline: 1px solid var(--border); outline-offset: -1px; background: var(--control); }
+.n-shot.photo { width: 46px; height: 34px; }
+.n-shot.screen { width: 200px; height: 125px; }
+
+/* The words: WordFlowText, a word to a box, 4 px apart, 3 px between lines. */
+.n-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 4px; row-gap: 3px; font-size: 14px; line-height: 1.3; color: var(--ink); }
+.n-words span { transition: opacity .34s ease-out, filter .34s ease-out, transform .34s ease-out; }
+.n-words span.flush { transition-duration: .2s; }
+.n-words span.hidden { opacity: 0; filter: blur(3px); transform: translateY(3px); }
+
+/* A Tamil line still being heard: the orb and TRANSCRIBING TAMIL over grey blocks. */
+.n-tamil { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.n-tamil .n-wait { display: flex; align-items: center; gap: 8px; }
+/* The eyebrow gives the row its baseline (the card aligns lines on the first text), and
+   fills the orb's 20 px so it still sits centred beside it. */
+.n-tamil .n-wait .eyebrow { color: var(--ink2); letter-spacing: .72px; line-height: 20px; align-self: baseline; }
+.n-tamil canvas.orb { width: 20px; height: 20px; flex: 0 0 20px; }
+.n-blocks { display: flex; flex-wrap: wrap; gap: 6px; }
+.n-blocks i { height: 9px; border-radius: 2px; background: var(--gauge-off); transition: opacity .34s ease-out; }
+.n-blocks i.hidden { opacity: 0; }

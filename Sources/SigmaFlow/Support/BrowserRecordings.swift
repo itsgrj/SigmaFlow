@@ -107,6 +107,7 @@ final class BrowserRecordings {
     func start() {
         guard loop == nil else { return }
         RecordingServer.shared.start()
+        allowFolder()
         loop = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 self?.push()
@@ -186,7 +187,12 @@ final class BrowserRecordings {
             if !addresses.isEmpty { row["photos"] = addresses }
             return row
         }
-        return ["type": "rec.lines", "lines": rows]
+        // Screenshots are rows of their own on the card, placed by time in the panel too.
+        let screens: [[String: Any]] = (notes.isOpen ? notes.screens : []).compactMap { screen in
+            guard let address = RecordingServer.shared.address(for: screen.url) else { return nil }
+            return ["t": screen.time, "src": address]
+        }
+        return ["type": "rec.lines", "lines": rows, "screens": screens]
     }
 
     private static let linesShown = 200
@@ -287,7 +293,11 @@ final class BrowserRecordings {
     }
 
     private func allowFolder() {
-        if let root = MeetingLibrary.shared.root { RecordingServer.shared.allow([root]) }
+        // The SigmaFlow folder, and the staging folder a recording's photos and screenshots
+        // sit in until Stop, so the side panel shows them as the card does.
+        var folders = [MeetingSession.stagingFolder]
+        if let root = MeetingLibrary.shared.root { folders.append(root) }
+        RecordingServer.shared.allow(folders)
     }
 
     private func summary(_ meeting: Meeting, in library: MeetingLibrary) -> [String: Any] {

@@ -28,7 +28,8 @@ other time.
   recording can say "Google Meet" and so Always record knows the site. The extension looks at
   the addresses of your open tabs and answers with the site's name only.
 - **When you open your recordings.** The side panel and the recordings tab show the meetings,
-  conversations and dictations in your SigmaFlow folder. Their sound, video and pictures come
+  conversations and dictations in your SigmaFlow folder, and while you record, the side panel
+  shows that recording's lines, photos and screenshots as they come. Their sound, video and pictures come
   from the SigmaFlow app over a connection that only works on this Mac (127.0.0.1) and only
   until SigmaFlow quits.
 

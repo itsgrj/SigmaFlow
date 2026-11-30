@@ -1032,7 +1032,8 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
     record for the site starts at once, Ask to record calls in this browser off says nothing,
     otherwise the desktop card as before.
   - **Files reach the tab through `Support/RecordingServer.swift`**: HTTP on 127.0.0.1 at a
-    random port, a per-launch token in every address, only files inside the SigmaFlow folder,
+    random port, a per-launch token in every address, only files inside the SigmaFlow folder
+    and the staging folder (a live recording's photos and screenshots, for the side panel),
     byte ranges for seeking. Native messaging carries at most 1 MB to the browser per message.
   - The helper now starts SigmaFlow for the popup's Open SigmaFlow when it isn't running
     (`launch`, the one frame it reads itself). `openApp` takes a `page`.

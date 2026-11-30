@@ -9,7 +9,8 @@ import Network
 /// close to a gigabyte an hour, so the files are not sent that way. This answers plain HTTP
 /// on 127.0.0.1 only, at a port picked at launch, and only for an address carrying this
 /// launch's token, which the extension learns over its native port and nowhere else. It only
-/// serves files inside the SigmaFlow folder, never writes, and keeps nothing. Byte ranges
+/// serves files inside the SigmaFlow folder, and the staging folder a live recording's
+/// photos and screenshots sit in until Stop, never writes, and keeps nothing. Byte ranges
 /// are honoured, so a long recording seeks without being read from the start.
 final class RecordingServer: @unchecked Sendable {
     static let shared = RecordingServer()
