@@ -249,7 +249,6 @@ final class DictationController {
             self?.companionHeld = down
             if !down { self?.companionReleasedAt = Date() }
         }
-        hotkey.onPushWhileWriteHeld = { [weak self] in self?.pushWhileWriteHeld() ?? false }
         hotkey.writeKey = WriteKey.key(besides: Settings.shared.pushToTalkKey)
         hotkey.onWritePress = { [weak self] in self?.writeKeyPressed() }
         hotkey.onWriteRelease = { [weak self] in self?.writeKeyReleased() }
@@ -364,18 +363,6 @@ final class DictationController {
             self.writeArmTask = nil
             self.beginWriting()
         }
-    }
-
-    /// Right ⌘ went down while Right ⌥ was held. Before ⌥ has counted as Autowrite's key,
-    /// with Power mode on, that is both keys pressed together with ⌥ a hair first: the
-    /// hold becomes push-to-talk with ⌥ as its companion. Otherwise it belongs to neither.
-    private func pushWhileWriteHeld() -> Bool {
-        guard Settings.shared.powerMode, Settings.shared.pushToTalkKey == .rightCommand,
-              let armTask = writeArmTask, case .idle = state else { return false }
-        armTask.cancel()
-        writeArmTask = nil
-        Log.inject.notice("power mode: ⌥ went down first, taken as push-to-talk")
-        return true
     }
 
     private func writeKeyReleased() {

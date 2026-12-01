@@ -159,9 +159,10 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   **Pressing and lifting the two keys "together" is the normal case** (1 Dec 2026, Gokul: it
   sent about 6 times in 10). A Right ⌥ that was down during the hold and came up within
   `DS.Motion.powerReleaseGrace` (0.25 s) before Right ⌘ still sends; only a longer lead
-  means paste. A Right ⌥ pressed a hair before Right ⌘, before it has counted as
-  Autowrite's key, is taken as Power mode (`onPushWhileWriteHeld`). Each release logs its
-  decision and reason at notice level, so it survives in `/usr/bin/log show`.
+  means paste. Each release logs its decision and reason at notice level, so it survives in
+  `/usr/bin/log show`. **Never take a Right ⌘ pressed during Right ⌥'s first 0.3 s as Power
+  mode** (tried and reverted the same day): a thumb holding Right ⌥ for Autowrite lands on
+  Right ⌘ within that window, and Autowrite stopped working. Press Right ⌘ first.
 - **`HUDPanel` must never become key** (`.nonactivatingPanel`, `canBecomeKey == false`). If
   it did, the target text field loses focus and there is nothing left to inject into.
 
