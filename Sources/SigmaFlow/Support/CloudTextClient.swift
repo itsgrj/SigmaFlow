@@ -50,6 +50,9 @@ enum CloudTextError: LocalizedError {
     case missingKey(CloudCredentials.Provider)
     case http(CloudCredentials.Provider, Int, String)
     case emptyResponse(CloudCredentials.Provider)
+    /// Claude's safety checks turned the request down (`stop_reason: "refusal"`), even after
+    /// the fallback to the older Sonnet. Whatever it wrote before stopping is thrown away.
+    case declined
 
     var errorDescription: String? {
         switch self {
@@ -68,6 +71,8 @@ enum CloudTextError: LocalizedError {
             }
         case .emptyResponse(let provider):
             "\(provider.displayName) sent nothing back."
+        case .declined:
+            "Claude wouldn\u{2019}t write this, so your text wasn\u{2019}t changed."
         }
     }
 }
@@ -75,7 +80,17 @@ enum CloudTextError: LocalizedError {
 /// The common completion path for styles, meeting titles, lenses and Autowrite. OpenRouter
 /// uses its free-model router so this option never intentionally selects a paid model.
 enum CloudTextClient {
-    private static let anthropicModel = "claude-sonnet-4-5"
+    /// Claude Sonnet 5.5. A retired model answers 404 (claude-sonnet-4-5 went on 30 Nov 2026),
+    /// so raise this when Anthropic retires it. It refuses any `temperature`, so the Claude
+    /// bodies send none, and thinking goes off with `between_tools`: a rewrite is short, and
+    /// thinking first would make every style and Autowrite wait for words nobody sees.
+    private static let anthropicModel = "claude-sonnet-5-5"
+    private static let anthropicThinking: [String: String] = ["type": "between_tools"]
+    /// When Sonnet 5.5's safety checks decline, Anthropic reruns the request on the model it
+    /// recommends for that kind of decline (Sonnet 5 for cyber and AI-model ones) in the same
+    /// call. Other kinds still come back declined, which `CloudTextError.declined` reports.
+    private static let anthropicFallbacks = "default"
+    private static let anthropicFallbackBeta = "server-side-fallback-2026-07-01"
     private static let openRouterModel = "openrouter/free"
 
     /// How long a model on this Mac may stay silent. Its first request loads it into memory,
@@ -128,7 +143,8 @@ enum CloudTextClient {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": anthropicModel,
             "max_tokens": maxTokens,
-            "temperature": temperature,
+            "thinking": anthropicThinking,
+            "fallbacks": anthropicFallbacks,
             "system": system,
             "messages": [["role": "user", "content": user]],
         ])
@@ -160,6 +176,7 @@ enum CloudTextClient {
             request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
             request.setValue(credentials.apiKey, forHTTPHeaderField: "x-api-key")
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            request.setValue(anthropicFallbackBeta, forHTTPHeaderField: "anthropic-beta")
             if let workspace = Keychain.anthropicWorkspaceID, !workspace.isEmpty {
                 request.setValue(workspace, forHTTPHeaderField: "anthropic-workspace-id")
             }
@@ -293,6 +310,12 @@ enum CloudTextClient {
                         if let error = json["error"] as? [String: Any] {
                             throw CloudTextError.http(credentials.provider, 0, error["message"] as? String ?? "")
                         }
+                        // A decline can come after some words; they were never meant to stand
+                        // alone, so the whole reply fails rather than typing half of it.
+                        if credentials.provider == .anthropic, json["type"] as? String == "message_delta",
+                           (json["delta"] as? [String: Any])?["stop_reason"] as? String == "refusal" {
+                            throw CloudTextError.declined
+                        }
                         if let piece = streamedText(json, from: credentials.provider), !piece.isEmpty {
                             continuation.yield(piece)
                         }
@@ -375,7 +398,8 @@ enum CloudTextClient {
             return try JSONSerialization.data(withJSONObject: [
                 "model": anthropicModel,
                 "max_tokens": maxTokens,
-                "temperature": temperature,
+                "thinking": anthropicThinking,
+                "fallbacks": anthropicFallbacks,
                 "system": system,
                 "stream": true,
                 "messages": [["role": "user", "content": content]],
@@ -422,6 +446,7 @@ enum CloudTextClient {
         let result: String?
         switch provider {
         case .anthropic:
+            if json["stop_reason"] as? String == "refusal" { throw CloudTextError.declined }
             result = (json["content"] as? [[String: Any]])?
                 .compactMap { $0["text"] as? String }.joined()
         case .openRouter:
