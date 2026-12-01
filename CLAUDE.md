@@ -228,6 +228,16 @@ user's own key from `Styles/Keychain.swift`; an Anthropic key tied to a workspac
 the workspace ID stored beside it. 30s timeout (local: 90s quiet, 120s for the shortcut), and
 on any failure the user's text is left untouched.
 
+**Claude is one hard-coded model, `CloudTextClient.anthropicModel`** (`claude-sonnet-5-5` since
+1.3.5, 1 Dec 2026). Anthropic retires models on a date and then answers 404: `claude-sonnet-4-5`
+went on 30 Nov 2026 and every Claude style and Autowrite failed until 1.3.5, so check the
+deprecations page when touching this and raise it before a retirement, not after. Sonnet 5.5
+refuses `temperature` (the Claude bodies send none) and thinks unless told not to
+(`thinking: between_tools`, so a rewrite doesn't wait for reasoning nobody sees). Its safety
+checks can decline: `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) reruns cyber
+and AI-model declines on Sonnet 5 in the same call; any other decline, even after some words,
+is `CloudTextError.declined` and nothing is typed or pasted.
+
 **Your own model** (12 Nov 2026, [docs/mockups/local-model.html](docs/mockups/local-model.html),
 picks 1B 2A 3B 4A 5A; `Support/LocalModels.swift`). Ollama, LM Studio or any server speaking
 the OpenAI chat format, as the engine for custom styles and Autowrite: no key, nothing in the
@@ -1311,6 +1321,6 @@ mode via `\.isSnapshotting`, and lists show `DS.Material.snapshotRows` rows.
 - `log` is shadowed in this shell. Use `/usr/bin/log show --predicate 'subsystem == "com.grj.sigmaflow"'`.
 - `tccutil reset Accessibility com.grj.sigmaflow` — **always with the bundle ID**; a bare
   reset wipes every app on the machine.
-- `CFBundleShortVersionString` is `1.3.4`, `CFBundleVersion` 15, since 30 Nov 2026 (1.0.0 was the
+- `CFBundleShortVersionString` is `1.3.5`, `CFBundleVersion` 16, since 1 Dec 2026 (1.0.0 was the
   first public build, 1.0.1 on 28 Oct, 1.1.0 on 12 Nov, 1.2.0 on 13 Nov, 1.3.0 on 17 Nov, 1.3.1 on 19 Nov,
-  1.3.2 on 20 Nov, 1.3.3 on 26 Nov); the sidebar foot reads it. Raise both for every release.
+  1.3.2 on 20 Nov, 1.3.3 on 26 Nov, 1.3.4 on 30 Nov); the sidebar foot reads it. Raise both for every release.
