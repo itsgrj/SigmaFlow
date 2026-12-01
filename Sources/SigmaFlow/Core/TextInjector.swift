@@ -241,7 +241,7 @@ enum TextInjector {
         down.setIntegerValueField(.eventSourceUserData, value: TypedWords.ownEventMark)
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
-        Log.inject.info("pressed Return (Power mode)")
+        Log.inject.notice("pressed Return (Power mode)")
     }
 
     private static func restore(
