@@ -136,12 +136,35 @@ final class DictationController {
 
     /// Right ⌥, as the hotkey monitor last saw it.
     private(set) var companionHeld = false
+    /// When Right ⌥ last came up, for the release grace (`DS.Motion.powerReleaseGrace`).
+    private var companionReleasedAt: Date?
     /// Power mode is on and Right ⌥ is held with Right ⌘: this dictation is sent when it
-    /// lands, and the overlay reads REC IN POWER MODE. Let go of Right ⌥ first and it is an
-    /// ordinary paste again. Never for hands-free (no second key to hold) or a preview.
+    /// lands, and the overlay reads REC IN POWER MODE. Let go of Right ⌥ well before Right ⌘
+    /// and it is an ordinary paste again. Never for hands-free (no second key to hold) or a
+    /// preview.
     var isPowerHeld: Bool {
+        isPowerAvailable && companionHeld
+    }
+
+    private var isPowerAvailable: Bool {
         Settings.shared.powerMode && Settings.shared.pushToTalkKey == .rightCommand
-            && companionHeld && !isLatched && !isPreview && !isWriting
+            && !isLatched && !isPreview && !isWriting
+    }
+
+    /// Whether the run being let go of is sent. Right ⌥ still down counts, and so does one
+    /// that was down during this hold and came up within the grace: lifting both keys at
+    /// once puts ⌥ first about half the time, which used to read as "don't send".
+    private func powerAtRelease() -> (send: Bool, reason: String) {
+        guard isPowerAvailable else { return (false, "off") }
+        if companionHeld { return (true, "held") }
+        guard let up = companionReleasedAt, let start = holdStarted, up >= start else {
+            return (false, "not held")
+        }
+        let early = Date().timeIntervalSince(up)
+        let ms = Int(early * 1000)
+        return early <= DS.Motion.powerReleaseGrace
+            ? (true, "⌥ up \(ms) ms before ⌘")
+            : (false, "⌥ let go \(ms) ms before ⌘")
     }
 
     private let hotkey = HotkeyMonitor()
@@ -222,7 +245,11 @@ final class DictationController {
             SelectionRewriter.apply(style, controller: self)
             return true
         }
-        hotkey.onCompanionChange = { [weak self] down in self?.companionHeld = down }
+        hotkey.onCompanionChange = { [weak self] down in
+            self?.companionHeld = down
+            if !down { self?.companionReleasedAt = Date() }
+        }
+        hotkey.onPushWhileWriteHeld = { [weak self] in self?.pushWhileWriteHeld() ?? false }
         hotkey.writeKey = WriteKey.key(besides: Settings.shared.pushToTalkKey)
         hotkey.onWritePress = { [weak self] in self?.writeKeyPressed() }
         hotkey.onWriteRelease = { [weak self] in self?.writeKeyReleased() }
@@ -337,6 +364,18 @@ final class DictationController {
             self.writeArmTask = nil
             self.beginWriting()
         }
+    }
+
+    /// Right ⌘ went down while Right ⌥ was held. Before ⌥ has counted as Autowrite's key,
+    /// with Power mode on, that is both keys pressed together with ⌥ a hair first: the
+    /// hold becomes push-to-talk with ⌥ as its companion. Otherwise it belongs to neither.
+    private func pushWhileWriteHeld() -> Bool {
+        guard Settings.shared.powerMode, Settings.shared.pushToTalkKey == .rightCommand,
+              let armTask = writeArmTask, case .idle = state else { return false }
+        armTask.cancel()
+        writeArmTask = nil
+        Log.inject.notice("power mode: ⌥ went down first, taken as push-to-talk")
+        return true
     }
 
     private func writeKeyReleased() {
@@ -635,7 +674,12 @@ final class DictationController {
         // Decided at release, before the latch clears: the monitor updates Right ⌥ from
         // the same event that carries the ⌘ release, so this is the state at let-go.
         // A run the microphone ended was never let go of, so it is never sent.
-        let sendOnLand = isPowerHeld && !micStopped
+        let power = powerAtRelease()
+        let sendOnLand = power.send && !micStopped
+        if Settings.shared.powerMode, !isWriting, !isPreview {
+            // Kept by the system log (notice, not info), so a missed send can be looked up.
+            Log.inject.notice("power mode at release: \(sendOnLand ? "send" : "no send", privacy: .public) (\(power.reason, privacy: .public))")
+        }
         let wasHandsFree = isLatched
         let stoppedByMic = micStopped
         micWatchTask?.cancel()

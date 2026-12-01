@@ -112,6 +112,9 @@ final class HotkeyMonitor {
     var onWritePress: (() -> Void)?
     var onWriteRelease: (() -> Void)?
     var onWriteInterrupted: (() -> Void)?
+    /// Push-to-talk went down while Autowrite's key is held. `true` means it is Power mode
+    /// pressed ⌥ first: the write key stops being one and the hold is push-to-talk.
+    var onPushWhileWriteHeld: (() -> Bool)?
     private var writePressed = false
     /// Every key a person pressed that SigmaFlow let through, sorted for counting typed
     /// words (`TypedWords`). Never swallowed.
@@ -293,10 +296,16 @@ final class HotkeyMonitor {
         }
 
         guard type == .flagsChanged, keyCode == key.keyCode else { return false }
-        // Push-to-talk pressed while Autowrite's key is held belongs to neither.
-        guard !writePressed else { return false }
-
         let nowPressed = flags.contains(key.flag)
+        // Push-to-talk pressed while Autowrite's key is held belongs to neither, unless the
+        // controller takes it as Power mode with ⌥ pressed first. Then ⌥ is the companion
+        // (already reported above, from this event's flags) and its release is not
+        // Autowrite's.
+        if writePressed {
+            guard nowPressed, !isPressed, onPushWhileWriteHeld?() == true else { return false }
+            writePressed = false
+        }
+
         guard nowPressed != isPressed else { return false }
         isPressed = nowPressed
 

@@ -807,6 +807,10 @@ enum DS {
         /// Right ⌘ pressed with a letter never opens the mic; how long Copied shows what was
         /// written (O6.3); how long Couldn't write stays (O6.4).
         static let writeArm: TimeInterval = 0.3
+        /// Power mode: Right ⌥ let go this soon before Right ⌘ still sends. Two keys lifted
+        /// "together" part by tens of milliseconds, either way round; letting go of ⌥ on
+        /// purpose, to paste instead of send, takes far longer than this.
+        static let powerReleaseGrace: TimeInterval = 0.25
         static let writeCopiedHold: TimeInterval = 5
         static let writeFailedHold: TimeInterval = 4
         /// Typing in a search box: the exact words answer at once, meaning after this pause.

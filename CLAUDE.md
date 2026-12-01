@@ -156,6 +156,12 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   already carries it. The Return is posted with no flags (Option-Return is a new line in chat
   apps). Hands-free and previews never send; a sent message is not watched by the learner.
   The overlay label reads REC IN POWER MODE while it holds, with the ordinary dot.
+  **Pressing and lifting the two keys "together" is the normal case** (1 Dec 2026, Gokul: it
+  sent about 6 times in 10). A Right ⌥ that was down during the hold and came up within
+  `DS.Motion.powerReleaseGrace` (0.25 s) before Right ⌘ still sends; only a longer lead
+  means paste. A Right ⌥ pressed a hair before Right ⌘, before it has counted as
+  Autowrite's key, is taken as Power mode (`onPushWhileWriteHeld`). Each release logs its
+  decision and reason at notice level, so it survives in `/usr/bin/log show`.
 - **`HUDPanel` must never become key** (`.nonactivatingPanel`, `canBecomeKey == false`). If
   it did, the target text field loses focus and there is nothing left to inject into.
 
