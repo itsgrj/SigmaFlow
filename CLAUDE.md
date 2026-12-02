@@ -1030,8 +1030,10 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
   read across the editor's own spans (`piecesBefore`), up to the start of its line. The fix goes in with `execCommand("insertText")`, so the page's editor hears
   it and ⌘Z undoes it, and is dropped if the text before the cursor changed meanwhile. A dotted line
   sits under it for 2 s (02). **Delete straight after** (keydown, window capture, before any editor)
-  puts the word back with the space and sends `spell.kept`: a LEARNED term in the Dictionary (08), or,
-  with learning off, remembered until quit. `Settings.fixSpellingAsYouType`, on by default and
+  puts the word back with the space and sends `spell.kept`: remembered until quit, never written
+  anywhere. It was a LEARNED term in the Dictionary (08) until 2 Dec 2026, when 67 typos ("tghe",
+  "fo") had filled the Dictionary in two weeks (Gokul picked this over keeping only names); don't
+  bring it back. `Settings.fixSpellingAsYouType`, on by default and
   exported, is one value shown on Settings, Connections (04) and in the toolbar card (06,
   `settings.set`); the app pushes `settings` at hello and on every change, and the extension sends
   nothing until it has heard them. Nothing typed is logged. `SigmaFlow --typing-check "TEXT" ...`

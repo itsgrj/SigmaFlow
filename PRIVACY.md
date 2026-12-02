@@ -46,9 +46,9 @@ Settings, Connections.
 - A call or conversation you record is saved as files in the SigmaFlow folder in your home
   folder, and transcribed on your Mac, as any recording made in the app.
 - A fix you make can become a word in your SigmaFlow dictionary, which you can see and
-  delete on the Dictionary page. So can a word you keep by pressing Delete right after
-  SigmaFlow fixed its spelling. Your dictations are saved as files in the SigmaFlow folder
-  in your home folder.
+  delete on the Dictionary page. A word you keep by pressing Delete right after SigmaFlow
+  fixed its spelling is only remembered until SigmaFlow quits, and is never saved. Your
+  dictations are saved as files in the SigmaFlow folder in your home folder.
 - Autowrite gives the page to the AI model you chose on SigmaFlow's Styles page. With Apple's
   model or your own model on this Mac, it stays on your Mac. With Claude or OpenRouter, it is
   sent to that company with your own key, under that company's terms, and only while you

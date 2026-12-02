@@ -15,14 +15,17 @@ import SigmaFlowDictionary
 // learned from a mishearing ("there -> their") never rewrites a real word you typed.
 //
 // Delete straight after a fix puts your word back (the extension does that) and sends it here:
-// it becomes a word in your Dictionary tagged LEARNED (pick 08), so it is never changed again,
-// dictation hears it that way, and Delete all learned clears it with the rest.
+// it is left alone until SigmaFlow quits, and never written anywhere. Until 2 Dec 2026 it
+// became a LEARNED word in the Dictionary (pick 08), but Delete straight after a fix is mostly
+// just Delete: 67 typos ("tghe", "wiyh", "fo") filled the Dictionary in two weeks and Gokul
+// cleared them by hand. Don't bring it back; the Dictionary is for names, typed or learned
+// from dictation.
 
 @MainActor
 enum TypingFixes {
     private static let tag = NSSpellChecker.uniqueSpellDocumentTag()
-    /// Words taken back while learning is off: never changed again until SigmaFlow quits, and
-    /// never written anywhere.
+    /// Words taken back with Delete: never changed again until SigmaFlow quits, and never
+    /// written anywhere.
     private static var keptThisRun: Set<String> = []
 
     static let longestWord = 40
@@ -63,17 +66,11 @@ enum TypingFixes {
         return mac
     }
 
-    /// A word you took back with Delete. Into the Dictionary as LEARNED while learning is on;
-    /// otherwise only remembered until SigmaFlow quits.
+    /// A word you took back with Delete: remembered until SigmaFlow quits, never written to
+    /// the Dictionary, whether learning is on or off.
     static func keep(_ word: String) {
         guard isCandidate(word) else { return }
-        guard Settings.shared.learnFromCorrections else {
-            keptThisRun.insert(word.lowercased())
-            return
-        }
-        let store = DictionaryStore.shared
-        if store.entries.contains(where: { same($0.write, word) }) { return }
-        store.add(DictionaryEntry(kind: .term, write: word, learnedOn: Date()))
+        keptThisRun.insert(word.lowercased())
     }
 
     // MARK: Which words count
