@@ -186,6 +186,8 @@ enum DS {
         static let searchWidth: CGFloat = 360
         /// A single-line field inside the Dictionary editor row, and the Name field of a style.
         static let editorFieldWidth: CGFloat = 300
+        /// The Dictionary's LEARNED column, left of Edit, wide enough for the tag.
+        static let tagColumnWidth: CGFloat = 96
         /// The narrowest the rename field gets before the page would have to grow.
         static let renameFieldMinWidth: CGFloat = 160
         /// The rename field's width that still leaves room for Press Return to save.

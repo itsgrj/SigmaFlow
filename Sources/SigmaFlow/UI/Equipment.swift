@@ -1262,6 +1262,9 @@ struct RowActions: View {
             AppButton(title: "Edit", icon: "edit", action: onEdit)
             AppButton(title: "Delete", icon: "trash-can", action: onDelete)
         }
+        // Buttons never give up their words: in a narrow window the row's text makes room,
+        // not "Edit" and "Delete", which otherwise shrank to "..." and read as not loaded.
+        .fixedSize()
     }
 }
 

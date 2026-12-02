@@ -31,8 +31,11 @@ struct DictionaryPanel: View {
 
     private var isEditorOpen: Bool { isAdding || editingID != nil }
 
+    /// Newest first: the file keeps rules in the order they were added, and the one just
+    /// learned or typed belongs at the top, where it is seen without scrolling (Gokul,
+    /// 2 Dec 2026). Only the view turns it round; `dictionary.txt` keeps its order.
     private var entries: [DictionaryEntry] {
-        let found = store.filtered(by: query)
+        let found = Array(store.filtered(by: query).reversed())
         return isSnapshotting ? Array(found.prefix(DS.Material.snapshotRows + 1)) : found
     }
 
@@ -242,16 +245,22 @@ private struct DictionaryRow: View {
             Text(entry.kind == .correction ? entry.hear : "any spelling")
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.inkSecondary)
-                .frame(width: DS.Material.editorFieldWidth, alignment: .leading)
-            HStack(spacing: DS.Space.snug) {
-                Text(entry.write)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.ink)
-                // A rule SigmaFlow added from your fixes, told apart from the ones you typed:
-                // one of the four guardrails that make adding without asking bearable.
-                if entry.learnedOn != nil { TagChip(text: "Learned") }
+                .lineLimit(1)
+                // Up to the editor's width, narrower in a small window, so the words keep
+                // the room and never break in the middle.
+                .frame(maxWidth: DS.Material.editorFieldWidth, alignment: .leading)
+            Text(entry.write)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.ink)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // A rule SigmaFlow added from your fixes, told apart from the ones you typed:
+            // one of the four guardrails that make adding without asking bearable. Its own
+            // column beside Edit, so the tags line up down the list however long the word.
+            Group {
+                if entry.learnedOn != nil { TagChip(text: "Learned").fixedSize() }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: DS.Material.tagColumnWidth, alignment: .leading)
             RowActions(onEdit: onEdit, onDelete: onDelete)
         }
         .padding(.horizontal, DS.Space.rowPadX)
