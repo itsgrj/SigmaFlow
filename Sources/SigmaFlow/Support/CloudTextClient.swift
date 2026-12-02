@@ -22,6 +22,9 @@ struct CloudCredentials: Sendable {
     let provider: Provider
     let apiKey: String
     var target: LocalTarget? = nil
+    /// Anthropic only: a workspace ID to send in place of the saved one, for Test key on a
+    /// key not saved yet. Empty sends none; nil uses the Keychain's.
+    var workspaceID: String? = nil
 
     static func onThisMac(_ target: LocalTarget) -> CloudCredentials {
         CloudCredentials(provider: .local, apiKey: "", target: target)
@@ -62,7 +65,7 @@ enum CloudTextError: LocalizedError {
             if provider != .local && (code == 401 || code == 403) {
                 "\(provider.displayName) didn\u{2019}t accept that key. Check it on the Styles page."
             } else if provider == .anthropic && message.contains("anthropic-workspace-id") {
-                "This key is linked to a workspace. Paste the workspace ID under the key on the Styles page."
+                "This key is linked to a workspace. On the Styles page, press Change and paste its workspace ID under the key."
             } else if code == 429 || code >= 500 {
                 // Busy or down, mostly Anthropic's 529 Overloaded: say what it means, not the code.
                 "\(provider == .anthropic ? "Claude" : provider.displayName) couldn\u{2019}t answer just now, so your text wasn\u{2019}t changed. Try again in a minute."
@@ -177,7 +180,7 @@ enum CloudTextClient {
             request.setValue(credentials.apiKey, forHTTPHeaderField: "x-api-key")
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             request.setValue(anthropicFallbackBeta, forHTTPHeaderField: "anthropic-beta")
-            if let workspace = Keychain.anthropicWorkspaceID, !workspace.isEmpty {
+            if let workspace = credentials.workspaceID ?? Keychain.anthropicWorkspaceID, !workspace.isEmpty {
                 request.setValue(workspace, forHTTPHeaderField: "anthropic-workspace-id")
             }
         case .openRouter:

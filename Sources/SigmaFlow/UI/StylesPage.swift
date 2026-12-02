@@ -15,6 +15,8 @@ struct StylesPage: View {
     @State private var draft: WritingStyle?
     @State private var isNew = false
     @State private var isChoosingEngine = false
+    /// Test key on the summary row, for the saved key.
+    @State private var keyTest: KeyTest = .idle
 
     enum Tab: String { case defaults, custom }
 
@@ -136,15 +138,32 @@ struct StylesPage: View {
             isLast: true
         ) {
             HStack(spacing: DS.Space.tight) {
-                AppButton(title: "Change") { isChoosingEngine = true }
-                if settings.styleEngine == .claude || settings.styleEngine == .openRouter {
-                    AppButton(title: "Change key") { isChoosingEngine = true }
+                if let provider = cloudProvider {
+                    AppButton(title: keyTest == .testing ? "Testing" : "Test key", isEnabled: keyTest != .testing) {
+                        testSavedKey(provider)
+                    }
                 }
+                // One Change: the chooser it opens changes the engine and the key alike. A
+                // separate Change key opened the same thing and read as a third action.
+                AppButton(title: "Change") { keyTest = .idle; isChoosingEngine = true }
             }
         }
+        .onChange(of: settings.styleEngine) { keyTest = .idle }
     }
 
-    private var engineSummaryCaption: String {
+    /// The saved engine's provider when it needs a key.
+    private var cloudProvider: CloudCredentials.Provider? { settings.styleEngine.cloudProvider }
+
+    private func testSavedKey(_ provider: CloudCredentials.Provider) {
+        let key = (provider == .anthropic ? Keychain.anthropicKey : Keychain.openRouterKey) ?? ""
+        keyTest = .testing
+        Task { keyTest = await KeyTest.run(provider, key: key) }
+    }
+
+    /// What Test key found, while it is fresh; otherwise where the engine runs.
+    private var engineSummaryCaption: String { keyTest.line ?? engineCaption }
+
+    private var engineCaption: String {
         switch settings.styleEngine {
         case .apple: "On this Mac, free, no key."
         case .claude: "Your Anthropic key is saved in the Mac's Keychain."
@@ -315,6 +334,10 @@ private struct EngineChooser: View {
 
     @State private var anthropicKey = Keychain.anthropicKey ?? ""
     @State private var openRouterKey = Keychain.openRouterKey ?? ""
+    /// Only for an Anthropic key tied to a workspace, which the API refuses without it.
+    @State private var workspaceID = Keychain.anthropicWorkspaceID ?? ""
+    /// Test key under the open key field, for the key as typed, saved or not.
+    @State private var keyTest: KeyTest = .idle
 
     var body: some View {
         group("On this Mac")
@@ -380,16 +403,39 @@ private struct EngineChooser: View {
             .buttonStyle(.plain)
             .handCursor()
 
-            if isOn, let key {
-                HStack(spacing: DS.Space.base) {
-                    SecureFormField(prompt: prompt, text: key)
-                        .frame(width: DS.Material.searchWidth)
-                    AppButton(title: "Save key", kind: .secondary, isEnabled: !key.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty) {
-                        store(key.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines))
-                        onDone()
+            if isOn, let key, let provider = engine.cloudProvider {
+                let typed = key.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                let workspace = engine == .claude ? workspaceID.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+                VStack(alignment: .leading, spacing: DS.Space.snug) {
+                    HStack(spacing: DS.Space.base) {
+                        SecureFormField(prompt: prompt, text: key)
+                            .frame(width: DS.Material.searchWidth)
+                        AppButton(
+                            title: keyTest == .testing ? "Testing" : "Test key",
+                            isEnabled: !typed.isEmpty && keyTest != .testing
+                        ) {
+                            keyTest = .testing
+                            Task { keyTest = await KeyTest.run(provider, key: typed, workspaceID: workspace) }
+                        }
+                        AppButton(title: "Save key", kind: .secondary, isEnabled: !typed.isEmpty) {
+                            store(typed)
+                            if let workspace { Keychain.anthropicWorkspaceID = workspace }
+                            onDone()
+                        }
                     }
+                    // Under the key, for the keys Anthropic ties to a workspace; most keys
+                    // need none. Saved with the key, and an empty field clears it.
+                    if engine == .claude {
+                        FormField(prompt: "Workspace ID, only if your key needs one", text: $workspaceID)
+                            .frame(width: DS.Material.searchWidth)
+                    }
+                    KeyTestLine(test: keyTest)
                 }
                 .padding(.leading, DS.Space.radioIndent)
+                // A new key, or another engine, has not been tested yet.
+                .onChange(of: key.wrappedValue) { keyTest = .idle }
+                .onChange(of: workspaceID) { keyTest = .idle }
+                .onChange(of: settings.styleEngine) { keyTest = .idle }
             }
 
             if isOn, engine == .local {
@@ -401,6 +447,118 @@ private struct EngineChooser: View {
         .padding(.vertical, DS.Space.rowPadY + DS.Space.hair)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(isOn ? DS.Color.editorFill : Color.clear)
+    }
+}
+
+// MARK: - Test key
+
+private extension StyleEngineChoice {
+    /// The cloud provider behind an engine that needs a key.
+    var cloudProvider: CloudCredentials.Provider? {
+        switch self {
+        case .claude: .anthropic
+        case .openRouter: .openRouter
+        case .apple, .local: nil
+        }
+    }
+}
+
+/// Test key (2 Dec 2026, Gokul: a pasted key gave no way to know it worked until a style
+/// failed): one tiny request with the key (`CloudTextClient.verify`), and what came back,
+/// said as what to do next.
+enum KeyTest: Equatable {
+    case idle
+    case testing
+    case passed(String)
+    case failed(String)
+
+    var line: String? {
+        switch self {
+        case .idle: nil
+        case .testing: "Testing your key"
+        case .passed(let line), .failed(let line): line
+        }
+    }
+
+    /// `workspaceID`: Anthropic's as typed beside the key; nil uses the saved one.
+    static func run(_ provider: CloudCredentials.Provider, key: String, workspaceID: String? = nil) async -> KeyTest {
+        do {
+            try await CloudTextClient.verify(.init(provider: provider, apiKey: key, workspaceID: workspaceID))
+            return .passed(passed(provider))
+        } catch CloudTextError.declined, CloudTextError.emptyResponse {
+            // It answered, with the key: the key works, whatever it wrote.
+            return .passed(passed(provider))
+        } catch {
+            return .failed(message(for: error, provider))
+        }
+    }
+
+    private static func passed(_ provider: CloudCredentials.Provider) -> String {
+        "Your key works. \(name(provider)) answered."
+    }
+
+    private static func name(_ provider: CloudCredentials.Provider) -> String {
+        provider == .anthropic ? "Claude" : provider.displayName
+    }
+
+    private static func message(for error: any Error, _ provider: CloudCredentials.Provider) -> String {
+        let name = name(provider)
+        let company = provider.displayName
+        let keysPage = provider == .anthropic ? "console.anthropic.com" : "openrouter.ai/keys"
+        if case CloudTextError.http(_, let code, let text) = error {
+            if text.localizedCaseInsensitiveContains("credit balance") {
+                return "Your key works, but your \(company) account has no credit left. Add some at \(keysPage), then test again."
+            }
+            if provider == .anthropic, text.contains("anthropic-workspace-id") {
+                return "This key belongs to a workspace. Paste its workspace ID under the key, then test again. You'll find it on console.anthropic.com, under Settings, Workspaces."
+            }
+            if code == 401 || code == 403 {
+                return "\(company) didn\u{2019}t accept this key. Copy it again from \(keysPage) and paste it here."
+            }
+            if code == 429 || code >= 500 {
+                return "\(name) is busy right now, so the test didn\u{2019}t finish. Try again in a minute."
+            }
+            return "\(name) answered with an error (\(code)). \(text)"
+        }
+        if let urlError = error as? URLError {
+            if urlError.code == .timedOut {
+                return "\(name) took too long to answer. Try again in a minute."
+            }
+            return "SigmaFlow couldn\u{2019}t reach \(company). Check that your Mac is online, then test again."
+        }
+        return error.localizedDescription
+    }
+}
+
+/// Under the key field: what Test key found, with a tick or a warning.
+private struct KeyTestLine: View {
+    let test: KeyTest
+
+    var body: some View {
+        if let line = test.line {
+            HStack(alignment: .top, spacing: DS.Space.fieldLabelGap) {
+                CarbonIcon(name: icon, size: DS.Control.iconSizeTiny)
+                    .padding(.top, DS.Space.hair)
+                Text(line)
+                    .font(DS.Font.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: DS.Space.measureCaption, alignment: .leading)
+            }
+            .foregroundStyle(isProblem ? DS.Color.ink : DS.Color.inkSecondary)
+        }
+    }
+
+    private var icon: String {
+        switch test {
+        case .idle, .testing: "in-progress"
+        case .passed: "checkmark--outline"
+        case .failed: "warning"
+        }
+    }
+
+    private var isProblem: Bool {
+        if case .failed = test { return true }
+        return false
     }
 }
 

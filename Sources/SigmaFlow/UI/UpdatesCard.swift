@@ -65,6 +65,10 @@ struct UpdatesCard: View {
                 AppButton(title: "Download from GitHub", kind: .inverted, trailingIcon: "arrow--up-right") {
                     if let url = Updates.latestRelease { NSWorkspace.shared.open(url) }
                 }
+            case .available(let version):
+                AppButton(title: "Update to \(version)", kind: .inverted, icon: "download") {
+                    updates.installAvailable()
+                }
             }
         }
     }
@@ -113,6 +117,11 @@ struct UpdatesCard: View {
                 icon: "warning", line: "SigmaFlow can't update itself on this Mac",
                 footer: "macOS stopped the part of SigmaFlow that installs updates. Download the newest version once and drag it into Applications. Updates work by themselves again from then on.",
                 whatsNew: nil, isProblem: true)
+        case .available(let version):
+            return Words(
+                icon: "download", line: "SigmaFlow \(version) is available",
+                footer: "SigmaFlow couldn't put \(version) in by itself. Press Update to \(version), then Install. Your Mac may ask for your password.",
+                whatsNew: version)
         }
     }
 

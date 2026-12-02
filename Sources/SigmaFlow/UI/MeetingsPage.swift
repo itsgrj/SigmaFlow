@@ -219,7 +219,12 @@ struct MeetingsPage: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: DS.Space.sectionGap) {
             PageHeader(kind.title, subtitle: kind.subtitle) {
-                if kind == .meetings { recordControl } else { notesControl }
+                HStack(alignment: .top, spacing: DS.Space.snug) {
+                    folderButton
+                    if kind == .meetings { recordControl } else { notesControl }
+                }
+                // Three buttons keep their words; the subtitle wraps to make room.
+                .fixedSize()
             }
             VStack(alignment: .leading, spacing: DS.Space.base) {
                 ListToolbar(query: $query, placeholder: "Search \(kind.noun)s", count: countLabel)
@@ -259,6 +264,20 @@ struct MeetingsPage: View {
         .modifier(RecordingDrop(isEnabled: kind == .meetings && !isSnapshotting, isTargeted: $isDropTargeted) {
             library.add(recordings: $0)
         })
+    }
+
+    /// Open in Finder (2 Dec 2026, Gokul: people didn't know the recordings, videos and
+    /// transcripts sit in a folder of their own; the faint path in the footer wasn't enough).
+    /// Opens this page's folder itself. Stays while a recording runs; none while the folder
+    /// can't be found, where the card asks to Find it instead.
+    @ViewBuilder
+    private var folderButton: some View {
+        if let folder = library.meetingsURL, !library.isFolderMissing {
+            AppButton(title: "Open in Finder", kind: .secondary, icon: "folder") {
+                NSWorkspace.shared.open(folder)
+            }
+            .help("Your \(kind.noun)s are in \(folder.path). Each one is a folder with its audio, \(kind == .meetings ? "video" : "photos") and transcript.")
+        }
     }
 
     /// Upload meeting, then Record meeting with the hotkey under it (docs/mockups/

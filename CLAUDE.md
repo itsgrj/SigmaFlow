@@ -227,6 +227,15 @@ below). Every call goes through `Support/CloudTextClient.swift`, the cloud ones 
 user's own key from `Styles/Keychain.swift`; an Anthropic key tied to a workspace also needs
 the workspace ID stored beside it. 30s timeout (local: 90s quiet, 120s for the shortcut), and
 on any failure the user's text is left untouched.
+**Test key** (2 Dec 2026, Gokul): beside Save key for the key as typed, and on the engine's
+summary row for the saved one, `KeyTest` (StylesPage.swift) sends `CloudTextClient.verify`'s
+one tiny request and says what came back as what to do next: works, not accepted (copy it again
+from the provider's keys page), no credit, busy, offline. A decline or an empty answer counts as
+working: the key got in. Under Claude's key, a **Workspace ID** field (same day) for keys
+Anthropic ties to a workspace, which it refuses without the `anthropic-workspace-id` header; it
+was in the Keychain since September with no field to type it in, while the error pointed at one.
+Saved with Save key (empty clears it); Test key sends the ID as typed
+(`CloudCredentials.workspaceID`).
 
 **Claude is one hard-coded model, `CloudTextClient.anthropicModel`** (`claude-sonnet-5-5` since
 1.3.5, 1 Dec 2026). Anthropic retires models on a date and then answers 404: `claude-sonnet-4-5`
@@ -399,6 +408,10 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   2,000-word pieces, one topic line each, then titled from the topics (Gokul asked for 30
   minute pieces; that is past the model's window). About 1 s per 1,000 words. No model,
   no title. `meeting(_:)` follows the rename so an open transcript stays open.
+- **Open in Finder** (2 Dec 2026, Gokul: people didn't know the recordings sit in a folder of
+  their own) is the first of the header's buttons on Meetings and Conversations, Carbon `folder`,
+  and opens that page's folder itself. It stays while a recording runs; none while the folder
+  can't be found. The header's buttons keep their words (`fixedSize`); the subtitle wraps.
 - **The list's footer shows where the files are** (27 Oct 2026, [docs/mockups/meetings-folder-path.html](docs/mockups/meetings-folder-path.html),
   picks 1B 2C 3C 4B; Figma component Path bar): `PathBar` (UI/Equipment.swift), Home › SigmaFlow ›
   Meetings at the left, as faint as Delete, on Conversations too. Each part shows that folder
@@ -882,9 +895,18 @@ badge appears. Every state says what happened, why, and what to do next, with on
 update itself (Sparkle refused by macOS, Download from GitHub). **Downloading has no bar**:
 Sparkle tells an app nothing about a silent download's progress, so the card says "Downloading
 1.3.4 (42 MB)" from the feed's size; a bar would be made up. Look at any state without a
-release: `SigmaFlow --show-update checking|checked|downloading:1.3.4|ready:1.3.4|offline|failed|blocked`
+release: `SigmaFlow --show-update checking|checked|downloading:1.3.4|ready:1.3.4|available:1.3.4|offline|failed|blocked`
 (with `--snapshot-dir` too); nothing is checked and Restart does nothing.
 
+- **Sparkle's window can still show, and there is no skipping** (2 Dec 2026, Gokul: a version
+  turned down by mistake had no way back). When an update can't go in quietly (the app's folder
+  wants a password, a critical update), Sparkle shows its own Install / Skip This Version / Remind
+  Me Later. A background check never finds a skipped version, so Check for updates said "Up to
+  date" for good. Now `Updates` clears Sparkle's `SUSkipped*` keys at launch and before every
+  check, and a version found but not put in place (closed, skipped or put off) is
+  `Status.available`: the card says it is available with **Update to 1.3.6**, the sidebar shows
+  the Relaunch card as **Update SigmaFlow** with the badge, and both call `installAvailable`, the
+  user-initiated `checkForUpdates()`, the one time Sparkle's window is let show.
 - **Releasing** is `make release` after raising `CFBundleShortVersionString` and
   `CFBundleVersion` (Sparkle compares the build number) and writing `docs/releases/<version>.md`,
   committed and pushed. It builds from a clean worktree of the pushed commit in

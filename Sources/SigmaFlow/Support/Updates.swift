@@ -33,6 +33,10 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         case failed(offline: Bool)
         /// macOS refused to load Sparkle, so this copy can never update itself.
         case blocked
+        /// A newer version exists that Sparkle couldn't put in quietly (it wanted a password,
+        /// or the update was marked critical), so it showed its own window, and that window
+        /// was closed or its Skip This Version pressed. `installAvailable` opens it again.
+        case available(version: String)
     }
 
     private(set) var status: Status = .idle
@@ -44,6 +48,11 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     private(set) var restartWanted = false
 
     private static let lastCheckedKey = "updatesLastChecked"
+    /// Where Sparkle remembers Skip This Version. A background check never finds a skipped
+    /// version, so Check for updates would say "Up to date" for good (2 Dec 2026, Gokul: a
+    /// version turned down by mistake had no way back). SigmaFlow has no skipping: these
+    /// are cleared at every launch and before every check.
+    private static let skippedKeys = ["SUSkippedVersion", "SUSkippedMajorVersion", "SUSkippedMajorSubreleaseVersion"]
 
     /// The running version, as people read it.
     static let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -74,7 +83,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     func start(controller: DictationController) {
         // `--show-update STATE`: the card and the badge in one state, to look at them (with
         // `--snapshot-dir` too) without a release: checking, checked, downloading:1.3.4,
-        // ready:1.3.4, offline, failed or blocked. Nothing is checked or downloaded, and
+        // ready:1.3.4, available:1.3.4, offline, failed or blocked. Nothing is checked or downloaded, and
         // Restart does nothing, since there is nothing to install.
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--show-update"), i + 1 < args.count {
@@ -92,6 +101,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
             return
         }
         self.controller = controller
+        Self.forgetSkipped()
         updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
     }
 
@@ -131,6 +141,17 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         markChecked()
     }
 
+    /// Sparkle's own window was answered. Install relaunches into the new version by itself;
+    /// anything else leaves the version waiting on the Settings card and in the sidebar.
+    func updater(
+        _ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice,
+        forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState
+    ) {
+        guard choice != .install, readyVersion == nil else { return }
+        if choice == .skip { Self.forgetSkipped() }
+        status = .available(version: updateItem.displayVersionString)
+    }
+
     func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: any Error) {
         Log.app.error("Update download failed: \(error.localizedDescription, privacy: .public)")
         status = .failed(offline: Self.isOffline(error))
@@ -138,12 +159,23 @@ final class Updates: NSObject, SPUUpdaterDelegate {
 
     /// Every check ends here, the daily one and Check for updates alike.
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        if let error, (error as NSError).code != Int(SUError.noUpdateError.rawValue) {
+        // No update, a closed install window, or an install that wants a password later are
+        // not failures; Sparkle doesn't count them either.
+        let quiet = [SUError.noUpdateError, .installationCanceledError, .installationAuthorizeLaterError]
+            .map { Int($0.rawValue) }
+        if let error, !quiet.contains((error as NSError).code) {
             status = .failed(offline: Self.isOffline(error))
-        } else if case .checking = status {
+            return
+        }
+        switch status {
+        case .checking:
             status = .idle
-        } else if case .downloading = status, readyVersion != nil {
-            status = .idle
+        case .downloading(let version, _):
+            // Found, and the cycle ended without it being put in place quietly: it is still
+            // waiting for the person, not still downloading.
+            status = readyVersion != nil ? .idle : .available(version: version)
+        default:
+            break
         }
     }
 
@@ -155,10 +187,25 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         guard let updater, readyVersion == nil else { return }
         switch status {
         case .checking, .downloading, .blocked: return
+        case .available: installAvailable(); return
         case .idle, .failed: break
         }
+        Self.forgetSkipped()
         status = .checking
         updater.updater.checkForUpdatesInBackground()
+    }
+
+    /// Update to …: the one place SigmaFlow lets Sparkle's own window show, because the
+    /// version could not go in quietly. It offers Install, and macOS asks for a password if
+    /// the app's folder needs one; Install relaunches into the new version.
+    func installAvailable() {
+        guard let updater else { return }
+        Self.forgetSkipped()
+        updater.updater.checkForUpdates()
+    }
+
+    private static func forgetSkipped() {
+        for key in skippedKeys { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     private func markChecked() {
@@ -189,6 +236,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         case "offline": status = .failed(offline: true)
         case "failed": status = .failed(offline: false)
         case "blocked": status = .blocked
+        case "available": status = .available(version: version)
         default: break
         }
         if lastChecked == nil, parts[0] != "blocked" { lastChecked = Date() }

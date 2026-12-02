@@ -127,6 +127,11 @@ struct MainWindow: View {
             if let ready = Updates.shared.readyVersion {
                 RelaunchCard(version: ready)
                     .padding([.horizontal, .bottom], DS.Space.navInset)
+            } else if case .available(let version) = Updates.shared.status {
+                // A version that couldn't go in quietly and was turned down or put off in
+                // Sparkle's window stays here until it is installed (2 Dec 2026).
+                RelaunchCard(version: version, needsInstall: true)
+                    .padding([.horizontal, .bottom], DS.Space.navInset)
             } else {
                 Text(Self.versionLabel)
                     .font(DS.Font.data)
