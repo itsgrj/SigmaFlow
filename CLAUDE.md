@@ -419,7 +419,7 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
 - **Deleting is hard to find on purpose** (16 Oct 2026, [docs/mockups/delete-recordings.html](docs/mockups/delete-recordings.html)
   round 2; Gokul: making delete easy is "a stupid product decision"). Faint text in the
   card's fixed footer, under the rows and never scrolled with them (18 Oct 2026), turns tick
-  boxes on (Transcriptions too, which adds Select all and keeps Delete on every row); a transcript's delete sits after its last line; a
+  boxes on (Transcriptions too, which adds Select all and keeps Delete on every row); a transcript's delete sits in its card's fixed footer with the path (3 Dec 2026; it was after the last line, and Gokul only found it by scrolling to the end); a
   picture's is a faint bin on its hover view, which waits `DS.Motion.peekLinger` for the
   pointer. Nothing on rows, nothing near Play. Every delete stops at `DeleteQuestionView`
   (centred, Cancel is default for Return and Esc, Delete live after `deleteArm`). Files go
@@ -574,7 +574,7 @@ heard.
 - `MeetingVideo` (ScreenCaptureKit) films the call's largest window when `CallWatcher` knows
   the call, followed even when covered, else the screen under the pointer with SigmaFlow's
   windows left out; the window closing mid-call carries on with that screen. The screen's own
-  size, up to 30 fps, HEVC at 4.5 Mbit/s, to a staged `<id>.video.mov` in 10 s fragments, so a
+  size, up to 30 fps, HEVC at up to 20 Mbit/s, to a staged `<id>.video.mov` in 10 s fragments, so a
   crash leaves a film `recoverUnfiled` still makes into a video. The writer's session starts at
   the host time the sound started, so the gap before the first frame is an empty edit and the
   two stay level. No Screen Recording: the system is asked and that meeting is sound only.
@@ -595,6 +595,13 @@ heard.
   so the app's own Screen Recording grant applies; its report is FOLDER/report.txt): the whole
   3024×1964 screen, SigmaFlow 3.3% of one core, the encoder about 1%, 0.9 GB an hour for a
   mostly still screen. 13 (a live picture on the recording row) is still Gokul's call.
+- **Highest quality** (3 Dec 2026, Gokul: films looked low quality, "highest quality possible").
+  The size was already the screen's own; 4.5 Mbit/s starved anything that moved (a shared screen
+  scrolling, faces), so the ceiling is 20 Mbit/s, at most 9 GB an hour, a still screen still
+  about 0.9. A call window takes the scale of the screen it is on: the filter's `pointPixelScale`
+  said 1 on the MacBook's Retina screen and a call came out 1512 by 948. The browser's tab film
+  matches (see Browser extension). 4:2:0 colour stays: 4:4:4 needs an encoder profile not every
+  Mac has.
 - `--snapshot-root DIR` draws `--snapshot-dir` pages over a made-up SigmaFlow folder.
 
 Old recordings from before 13 Oct 2026 are still under `Application Support/SigmaFlow/Meetings/<id>/`
@@ -1103,7 +1110,11 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
   (`recordings.html`, `#meetings`, `#conversations`, `#dictations`, `#meetings/<folder path>?t=`):
   read only, exact-word search, a transcript that plays from any line.
   - **With video films only that tab.** The background asks `tabCapture.getMediaStreamId` on the
-    popup's click (Chrome needs the invocation), `offscreen.html` records it as H.264 MP4 in
+    popup's click (Chrome needs the invocation), `offscreen.html` records it as MP4 (HEVC, else
+    H.264 level 5.2, 20 Mbit/s, since 3 Dec 2026) at exactly twice the tab's page size, at most
+    4K (`filmSize`): asked for exactly that, Chrome draws the page at that scale while filming
+    (tested in Chrome 147, `devicePixelRatio` 1 became 2), where a looser limit films it at its
+    page size, 800 by 440 with none. A tab resized mid-call is letterboxed. It goes in
     1 s pieces (`film.begin`, `film.chunk` base64, `film.still`, `film.end`) and keeps stills by
     the app's rule; `BrowserFilm` writes `<id>.tab.mp4` in staging, and `MeetingMovie.make` lays
     it at its offset against the sound. Sound is the app's own mic and call tap as always. This

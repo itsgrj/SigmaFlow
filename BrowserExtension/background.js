@@ -419,11 +419,20 @@ async function ensureOffscreen() {
   });
 }
 
-async function startFilm(streamId) {
+async function startFilm(streamId, size) {
   await ensureOffscreen();
   filming = true;
   lastFrame = null;
-  chrome.runtime.sendMessage({ target: "offscreen", type: "film.start", streamId }).catch(() => {});
+  chrome.runtime.sendMessage({ target: "offscreen", type: "film.start", streamId, size }).catch(() => {});
+}
+
+// The size to film a tab at: twice its page size, so it is as sharp as a Retina screen shows
+// it (on a plain screen, sharper than shown), at most 4K, in even numbers as encoders want.
+function filmSize(tab) {
+  if (!tab || !tab.width || !tab.height) return null;
+  const scale = Math.min(2, 3840 / tab.width, 2160 / tab.height);
+  const even = (n) => Math.max(2, Math.floor(n * scale) & ~1);
+  return { width: even(tab.width), height: even(tab.height) };
 }
 
 function stopFilm() {
@@ -494,7 +503,7 @@ async function recordCall({ tabId, video, streamId }) {
   }
   const tabFilm = !!(video && streamId);
   const answer = await askApp({ type: "meeting.start", site: site ? site.name : null, video: !!video, tabFilm, call: true });
-  if (answer.ok && tabFilm) await startFilm(streamId);
+  if (answer.ok && tabFilm) await startFilm(streamId, filmSize(tab));
   return answer;
 }
 

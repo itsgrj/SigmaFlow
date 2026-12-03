@@ -4,7 +4,7 @@
 // SigmaFlow filmed the browser's window and caught whatever tab was showing).
 //
 // The picture only: the sound is SigmaFlow's own, the microphone and what the Mac plays, as
-// in every meeting. MP4 (H.264) in one-second pieces, each sent to SigmaFlow through the
+// in every meeting. MP4 in one-second pieces, each sent to SigmaFlow through the
 // background; SigmaFlow lays the film against the sound at Stop. Stills follow the app's
 // rule (Meetings/MeetingVideo.swift): once a second a 64 by 40 grey copy is compared with
 // the second before and the last still; settled and new is kept as a 1920 px JPEG, which
@@ -25,14 +25,26 @@ let previous = null;
 let lastStill = null;
 let lastStillAt = -Infinity;
 
-const TYPES = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.4d002a", "video/mp4;codecs=avc1", "video/mp4"];
+// Highest quality first (3 Dec 2026, Gokul: "highest quality possible"). HEVC keeps text sharp
+// at half H.264's bits; level 5.1 and 5.2 H.264 are for a Retina sized picture, which level 4
+// can't hold. Chrome 147 records HEVC; macOS reads and joins either without re-encoding.
+const TYPES = [
+  "video/mp4;codecs=hvc1.1.6.L153.B0",
+  "video/mp4;codecs=avc1.640034",
+  "video/mp4;codecs=avc1.640033",
+  "video/mp4;codecs=avc1.640028",
+  "video/mp4;codecs=avc1",
+  "video/mp4",
+];
+// The same ceiling as SigmaFlow's own film (MeetingVideo.bitRate); a still screen uses far less.
+const BITS_PER_SECOND = 20_000_000;
 const SMALL_W = 64, SMALL_H = 40;
 const small = new OffscreenCanvas(SMALL_W, SMALL_H);
 const smallContext = small.getContext("2d", { willReadFrequently: true });
 
 chrome.runtime.onMessage.addListener((message) => {
   if (!message || message.target !== "offscreen") return false;
-  if (message.type === "film.start") start(message.streamId);
+  if (message.type === "film.start") start(message.streamId, message.size);
   if (message.type === "film.stop") stop();
   if (message.type === "film.pause") pause(message.paused);
   return false;
@@ -57,13 +69,20 @@ function filmSeconds() {
   return Math.max(0, (now - started - pausedTotal) / 1000);
 }
 
-async function start(streamId) {
+// `size` is the tab at twice its page size (background.js, filmSize). Asked for exactly that,
+// Chrome draws the page at that scale while filming, as sharp as a Retina screen shows it,
+// where a looser limit films the page at its own size (1512 by 948 on a MacBook, 800 by 440
+// with none). Tested 3 Dec 2026 in Chrome 147: devicePixelRatio 1 became 2 during the capture.
+async function start(streamId, size) {
   if (recorder) return;
   port = chrome.runtime.connect({ name: "film" });
+  const fit = size
+    ? { minWidth: size.width, maxWidth: size.width, minHeight: size.height, maxHeight: size.height }
+    : { maxWidth: 3840, maxHeight: 2160 };
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId, maxWidth: 1920, maxHeight: 1080, maxFrameRate: 30 } },
+      video: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId, ...fit, maxFrameRate: 30 } },
     });
   } catch (error) {
     post({ type: "unsupported", reason: String(error) });
@@ -75,7 +94,7 @@ async function start(streamId) {
     post({ type: "unsupported", reason: "mp4" });
     return;
   }
-  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2_500_000 });
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: BITS_PER_SECOND });
   recorder.onstart = () => {
     started = performance.now();
     post({ type: "begin", at: Date.now() });

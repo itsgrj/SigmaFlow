@@ -4,6 +4,7 @@ import AVFoundation
 import CoreImage
 import Foundation
 import ScreenCaptureKit
+import VideoToolbox
 
 /// Films a meeting recorded With video (docs/mockups/meeting-video.html, picks 03 20 31).
 ///
@@ -24,8 +25,11 @@ import ScreenCaptureKit
 /// The stream's callbacks run on `queue`; the state they touch sits behind
 /// `nonisolated(unsafe)` and is only touched there, the same contract as `MeetingRecorder`.
 final class MeetingVideo: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
-    /// Bits a second: about 2 GB an hour (20).
-    private static let bitRate = 4_500_000
+    /// Bits a second, a ceiling: at most 9 GB an hour, a mostly still screen far less. Raised from
+    /// 4.5 Mbit/s on 3 Dec 2026 (Gokul: "highest quality possible"): the size was the screen's
+    /// own, but anything moving (a shared screen scrolling, faces, a slide changing) ran out of
+    /// bits and its text went soft. The browser's tab film uses the same (offscreen.js).
+    private static let bitRate = 20_000_000
     private static let framesPerSecond: Int32 = 30
     private static let fragment = CMTime(seconds: 10, preferredTimescale: 600)
     private static let stillLongSide: CGFloat = 1920
@@ -79,6 +83,7 @@ final class MeetingVideo: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
             AVVideoHeightKey: size.height,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: Self.bitRate,
+                AVVideoProfileLevelKey: kVTProfileLevel_HEVC_Main_AutoLevel as String,
                 AVVideoExpectedSourceFrameRateKey: Self.framesPerSecond,
                 AVVideoMaxKeyFrameIntervalDurationKey: 2,
             ],
@@ -103,6 +108,7 @@ final class MeetingVideo: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         config.width = size.width
         config.height = size.height
         config.minimumFrameInterval = CMTime(value: 1, timescale: Self.framesPerSecond)
+        config.captureResolution = .best
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         config.queueDepth = 8
         config.showsCursor = true
@@ -150,7 +156,9 @@ final class MeetingVideo: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     ) async throws -> (SCContentFilter, (width: Int, height: Int)) {
         if let call, let window = callWindow(call, in: content) {
             let filter = SCContentFilter(desktopIndependentWindow: window)
-            let scale = CGFloat(filter.pointPixelScale)
+            // The filter's own scale came back 1 for a window on the MacBook's Retina screen
+            // (2 Dec 2026, a call filmed at 1512 by 948), so the screen the window is on decides.
+            let scale = max(CGFloat(filter.pointPixelScale), await screenScale(of: window, in: content))
             return (filter, even(filter.contentRect.width * scale, filter.contentRect.height * scale))
         }
         return try await screenFilter(in: content)
@@ -167,6 +175,18 @@ final class MeetingVideo: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
                     && window.frame.width >= 320 && window.frame.height >= 240
             }
             .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
+    /// The pixels per point of the screen holding the window's centre, 1 if unknown.
+    private static func screenScale(of window: SCWindow, in content: SCShareableContent) async -> CGFloat {
+        let centre = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        guard let display = content.displays.first(where: { $0.frame.contains(centre) }) else { return 1 }
+        let id = display.displayID
+        return await MainActor.run {
+            NSScreen.screens.first {
+                ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id
+            }?.backingScaleFactor ?? 1
+        }
     }
 
     private static func screenFilter(
