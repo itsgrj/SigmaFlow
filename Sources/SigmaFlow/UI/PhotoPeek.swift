@@ -333,26 +333,80 @@ struct PointerArea: NSViewRepresentable {
 /// itself and swallows the release (tested 20 Oct 2026). So one watcher on the app's own
 /// events serves every area, the press is noted on the way down, and the release is looked
 /// for either as it comes or, when the text has already swallowed it, right after.
+///
+/// `showsHand` makes the pointer a hand anywhere on the view, words included (Gokul, 3 Dec
+/// 2026: a row that plays on a click should look clickable). Selectable text sets its own
+/// I-beam as the pointer moves, so the hand is set again just after it, on every move.
 struct ClickArea: NSViewRepresentable {
     /// Off while something covers the view (a question, a picture opened large).
     var isActive = true
+    var showsHand = false
+    /// A double click anywhere on the view: a transcript line opens to be changed.
+    var onDoubleClick: (@MainActor () -> Void)? = nil
     let onClick: @MainActor () -> Void
 
     func makeNSView(context: Context) -> ClickView {
         let view = ClickView()
         view.isActive = isActive
+        view.showsHand = showsHand
         view.onClick = onClick
+        view.onDoubleClick = onDoubleClick
         return view
     }
 
     func updateNSView(_ view: ClickView, context: Context) {
         view.isActive = isActive
+        view.showsHand = showsHand
         view.onClick = onClick
+        view.onDoubleClick = onDoubleClick
     }
 
     final class ClickView: NSView {
         var isActive = true
+        var showsHand = false {
+            didSet { if showsHand != oldValue { updateTrackingAreas() } }
+        }
         var onClick: (@MainActor () -> Void)?
+        var onDoubleClick: (@MainActor () -> Void)?
+        private var pointerArea: NSTrackingArea?
+        private var isInside = false
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let pointerArea { removeTrackingArea(pointerArea) }
+            pointerArea = nil
+            guard showsHand else { return }
+            let area = NSTrackingArea(
+                rect: .zero,
+                options: [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeInKeyWindow, .inVisibleRect],
+                owner: self)
+            addTrackingArea(area)
+            pointerArea = area
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            isInside = true
+            showHand()
+        }
+
+        override func mouseMoved(with event: NSEvent) { showHand() }
+
+        override func cursorUpdate(with event: NSEvent) { showHand() }
+
+        override func mouseExited(with event: NSEvent) {
+            isInside = false
+            NSCursor.arrow.set()
+        }
+
+        /// Now, and once more after the text under it has set its I-beam for this move.
+        private func showHand() {
+            guard showsHand, isActive else { return }
+            NSCursor.pointingHand.set()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isInside, self.showsHand, self.isActive else { return }
+                NSCursor.pointingHand.set()
+            }
+        }
 
         private static let shown = NSHashTable<ClickView>.weakObjects()
         private static var monitor: Any?
@@ -371,9 +425,11 @@ struct ClickArea: NSViewRepresentable {
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
                 MainActor.assumeIsolated {
                     if event.type == .leftMouseDown {
-                        // A double click selects a word; only single clicks play.
+                        // A double click selects a word, or opens a line to change; only
+                        // single clicks play.
                         press = event.clickCount <= 1 ? (event.locationInWindow, event.windowNumber) : nil
                         if press != nil { lookForSwallowedRelease() }
+                        if event.clickCount == 2 { doubleClick(event) }
                     } else {
                         finish(event)
                     }
@@ -398,6 +454,17 @@ struct ClickArea: NSViewRepresentable {
                     } else if let window = NSApp.window(withWindowNumber: press.window) {
                         finish(at: window.mouseLocationOutsideOfEventStream, window: press.window)
                     }
+                }
+            }
+        }
+
+        private static func doubleClick(_ event: NSEvent) {
+            for view in shown.allObjects where view.isActive && view.window?.windowNumber == event.windowNumber {
+                guard let onDoubleClick = view.onDoubleClick else { continue }
+                let point = view.convert(event.locationInWindow, from: nil)
+                if view.bounds.contains(point), view.visibleRect.contains(point) {
+                    onDoubleClick()
+                    return
                 }
             }
         }

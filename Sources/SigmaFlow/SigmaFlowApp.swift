@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if MeetingCheck.runIfRequested() { return }
         if SearchCheck.runIfRequested() { return }
         if WriteCheck.runIfRequested() { return }
+        if SummaryCheck.runIfRequested() { return }
         if BrowserCheck.runIfRequested() { return }
         if TypingCheck.runIfRequested() { return }
         if NotesCheck.runIfRequested() { return }

@@ -17,7 +17,7 @@ struct ClaudeAskBar: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: DS.Space.base) {
-                CarbonIcon(name: "anthropic", size: DS.Control.iconSize)
+                CarbonIcon(name: "claude", size: DS.Control.iconSize)
                     .foregroundStyle(DS.Color.inkSecondary)
                 Text("Ask Claude about your \(noun)s")
                     .font(DS.Font.body)

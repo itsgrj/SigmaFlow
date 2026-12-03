@@ -365,6 +365,31 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   every line of that speaker in the .md, an empty name goes back to its number. Names look the
   same as numbers. Two speakers given one name stay two: the `Speakers:` line is written at
   transcription and never recounted from labels.
+- **The transcript can be changed by hand** (3 Dec 2026, Paper Explorations "Meeting transcript:
+  fix words, speakers, summary", picks 1C 2A 3A; UI/TranscriptEditing.swift). A double click opens
+  a line (`LineEditor`, Return saves, Esc cancels); when what changed was a word or two that are
+  elsewhere in the meeting too (`TranscriptFixes`), "Change these to Pylot too?" lists every
+  other place with **nothing ticked**, each with Play, and only the ticked ones change. A line's
+  speaker is a menu of the meeting's speakers and New speaker (which raises the Speakers line).
+  Everything goes into the .md row by row (`MeetingLibrary.change`, `MeetingMarkdown.changingRows`),
+  every other byte left alone; search re-reads, a speaker move relearns voices. **The Dictionary
+  never runs on meetings** (Gokul: "click" and "Cliq" both come up in one call), so nothing here
+  changes a word by itself. Transcribe again now asks first (`AskFirstQuestion`): it replaces them.
+- **Summary** (3 Dec 2026, picks 4B, and 4A on a filmed meeting; Meetings/MeetingSummary.swift,
+  UI/MeetingSummaryView.swift). Summarize sits beside Ask Claude until a meeting has one and never
+  runs by itself. It uses the Styles page's engine (`SummaryWriter`); a transcript longer than the
+  engine reads at once (Apple 6,000 characters, Ollama 30,000, OpenRouter 40,000, Claude 300,000)
+  is noted piece by piece and the notes summarized; Apple refuses Tamil and says so. Once there is
+  one, the bar carries Transcript and Summary tabs (left of the player, or over the lines beside a
+  video), and Copy and Download turn into two icons for room. Each point's time plays from there.
+  It is kept in the .md as `## Summary`, a paragraph, `### Decided` / `### To do` / `### Worth
+  knowing` with `- point [mm:ss]`, and `Written by Claude.`, above the table (`MeetingSummary.setting`
+  / `inFile`; the MCP helper's `summaryBlock` reads the same and `read_recording` puts it first;
+  keep the two in step). Transcribe again rewrites the .md, so the summary goes with it. Apple's
+  model puts the answer on one line with `(02:21)` times, so `fromModel` reads headings anywhere and
+  cuts points at each time; its summaries also misattribute (tested 3 Dec 2026). PRIVACY.md says a
+  summary sends the transcript to Claude or OpenRouter only when Summarize is pressed.
+  `SigmaFlow --summary-check FILE.md [--engine apple|claude|openRouter|local]` prints one.
 - **Named voices are remembered, invisibly** (Gokul: a hidden feature, nothing in the UI).
   `VoiceMemory` keeps one voiceprint (the offline diarizer's cluster centroid) per named voice
   per meeting in `Application Support/SigmaFlow/voiceprints.json`, rebuilt for that meeting on
@@ -378,10 +403,15 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   work resumes.
 - **Play plays inside SigmaFlow** (`MeetingPlayer`, AVAudioPlayer). It used to hand the .m4a
   to the default app, which on Gokul's Mac is Music: sound with no window and nothing to stop
-  it (16 Oct 2026). Never open audio with `NSWorkspace.open`. Since 20 Oct 2026
-  ([docs/mockups/conversation-playback.html](docs/mockups/conversation-playback.html), picks
-  2A 3A 4A 5B; Figma 4.21 and 4.22) it is one button: Pause and the time, then Play and the
-  time carries on from there; leaving the transcript stops it and forgets the place. The line
+  it (16 Oct 2026). Never open audio with `NSWorkspace.open`. Since 3 Dec 2026 Play is not in
+  the header (Gokul: away from what it plays): `PlayerControls` (UI/PlayerControls.swift), the
+  player on linear.app copied from Gokul's screenshot, one row of white glyphs with nothing
+  behind them (play or pause, sound, time played, a thin track with a hover line and its time,
+  time left, speed, and on a video picture in picture and full screen), is the transcript bar
+  of a meeting without video (Paper Explorations, "Meeting player", pick A) and sits on a
+  filmed meeting's picture while the pointer is on it or it is paused; the pointer there is a
+  plus. Leaving the transcript stops it and forgets the place; the speed and mute carry over.
+  Every row shows a hand (`ClickArea(showsHand:)`, which sets it again after the text's I-beam). The line
   the sound is in is filled like a search moment and always scrolled into view. A click
   anywhere on a line plays from its time; a drag still selects words. That click is
   `ClickArea` (UI/PhotoPeek.swift), an app-wide mouse watcher, because selectable `Text`

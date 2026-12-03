@@ -3,12 +3,14 @@ import AVFoundation
 import SwiftUI
 
 /// A meeting recorded with video, on its transcript (docs/mockups/meeting-video.html, 22; Figma
-/// 3.26): the video in a column left of the lines, its own small bar under it (Pause or Play,
-/// the time, a line to drag along), and its size and how much room it takes.
+/// 3.26): the video in a column left of the lines, and its size and how much room it takes.
 ///
-/// It plays through `MeetingPlayer`, the same clock as the header's Play and the filled line,
-/// so a click on the picture, on Play, or on a line all move the one recording. Before it plays
-/// it shows a still from the film.
+/// Since 3 Dec 2026 its controls are the player on linear.app (`PlayerControls`), on the
+/// picture itself, shown while the pointer is on it or it isn't playing; the pointer there is a
+/// plus and a click anywhere plays or pauses. The video is the only Play a filmed meeting has.
+///
+/// It plays through `MeetingPlayer`, the same clock as the filled line, so a click on the
+/// picture or on a line moves the one recording. Before it plays it shows a still from the film.
 struct MeetingVideoColumn: View {
     let meeting: Meeting
     let video: URL
@@ -17,19 +19,24 @@ struct MeetingVideoColumn: View {
     @State private var poster: NSImage?
     @State private var pixels: CGSize?
     @State private var bytes: Int64?
-    @State private var dragged: Double?
+    @State private var isHovering = false
 
     private var isLoaded: Bool { player.playing == video }
     private var isPlaying: Bool { isLoaded && !player.isPaused }
-    private var time: Double { dragged.map { $0 * meeting.duration } ?? (isLoaded ? player.elapsed : 0) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.snug) {
-            VStack(spacing: 0) {
-                picture
-                controls
-            }
-            .overlay(Rectangle().strokeBorder(DS.Color.border, lineWidth: DS.Border.hairline))
+            picture
+                .overlay(alignment: .bottom) {
+                    if isHovering || !isPlaying {
+                        PlayerControls(url: video, duration: meeting.duration, onPicture: true)
+                            .padding(.horizontal, DS.Material.playerInset)
+                            .padding(.bottom, DS.Space.base)
+                    }
+                }
+                .onHover { isHovering = $0 }
+                .clipShape(RoundedRectangle(cornerRadius: DS.Radius.control))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Color.border, lineWidth: DS.Border.hairline))
             HStack(spacing: DS.Space.wide) {
                 if let pixels { fact("Video", "\(Int(pixels.width)) × \(Int(pixels.height))") }
                 if let bytes { fact("Size", ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) }
@@ -52,54 +59,12 @@ struct MeetingVideoColumn: View {
         .aspectRatio(aspect, contentMode: .fit)
         .contentShape(Rectangle())
         .onTapGesture { toggle() }
+        .plusCursor()
     }
 
     private var aspect: CGFloat {
         guard let pixels, pixels.height > 0 else { return DS.Material.videoPoster.width / DS.Material.videoPoster.height }
         return pixels.width / pixels.height
-    }
-
-    private var controls: some View {
-        HStack(spacing: DS.Space.snug) {
-            Button(action: toggle) {
-                CarbonIcon(name: isPlaying ? "pause" : "play", size: DS.Control.iconSizeSmall)
-                    .foregroundStyle(DS.Color.inkSecondary)
-            }
-            .buttonStyle(.plain)
-            .handCursor()
-            Text("\(MeetingNaming.clock(time)) / \(MeetingNaming.clock(meeting.duration))")
-                .font(DS.Font.mono)
-                .foregroundStyle(DS.Color.inkSecondary)
-                .fixedSize()
-            scrubber
-        }
-        .padding(.horizontal, DS.Space.snug)
-        .padding(.vertical, DS.Space.tight)
-        .background(DS.Color.videoBacking)
-    }
-
-    /// Where the recording is, as a line; a click or a drag along it plays from there.
-    private var scrubber: some View {
-        GeometryReader { proxy in
-            let fraction = meeting.duration > 0 ? min(1, max(0, time / meeting.duration)) : 0
-            ZStack(alignment: .leading) {
-                Rectangle().fill(DS.Color.gaugeOff).frame(height: DS.Border.bar)
-                Rectangle().fill(DS.Color.ink).frame(width: proxy.size.width * fraction, height: DS.Border.bar)
-                Circle()
-                    .fill(DS.Color.ink)
-                    .frame(width: DS.Material.videoKnob, height: DS.Material.videoKnob)
-                    .offset(x: proxy.size.width * fraction - DS.Material.videoKnob / 2)
-            }
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { dragged = min(1, max(0, $0.location.x / max(1, proxy.size.width))) }
-                .onEnded { _ in
-                    if let dragged { player.play(video, from: dragged * meeting.duration) }
-                    dragged = nil
-                })
-        }
-        .frame(height: DS.Material.videoKnob * 2)
     }
 
     private func fact(_ label: String, _ value: String) -> some View {
@@ -143,10 +108,13 @@ private struct VideoSurface: NSViewRepresentable {
         let layer = AVPlayerLayer(player: player)
         layer.videoGravity = .resizeAspect
         view.layer = layer
+        VideoScreens.shared.show(layer)
         return view
     }
 
     func updateNSView(_ view: NSView, context: Context) {
-        (view.layer as? AVPlayerLayer)?.player = player
+        guard let layer = view.layer as? AVPlayerLayer else { return }
+        layer.player = player
+        VideoScreens.shared.show(layer)
     }
 }
