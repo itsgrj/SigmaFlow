@@ -188,6 +188,8 @@ enum DS {
         static let editorFieldWidth: CGFloat = 300
         /// The Dictionary's LEARNED column, left of Edit, wide enough for the tag.
         static let tagColumnWidth: CGFloat = 96
+        /// The meetings list's call lane at its widest: past this an app's name is cut.
+        static let callPillMaxWidth: CGFloat = 160
         /// The narrowest the rename field gets before the page would have to grow.
         static let renameFieldMinWidth: CGFloat = 160
         /// The rename field's width that still leaves room for Press Return to save.
@@ -555,7 +557,11 @@ enum DS {
     ///
     /// Pixel has a single weight, so emphasis reads through ink, never through weight.
     enum Font {
-        private static let pixel = "GeistPixel-Square"
+        /// Read by AppKit too, where text is measured before it is drawn (the meetings
+        /// list's name columns).
+        static let pixel = "GeistPixel-Square"
+        static let transcriptSize: CGFloat = 15
+        static let captionSize: CGFloat = 13
         private static let monoFace = "GeistMono-Regular"
 
         /// The toolbar title.
@@ -568,11 +574,11 @@ enum DS {
         /// Rows, controls, buttons.
         static let body = pixelFont(14)
         /// One line under a row, in secondary ink.
-        static let caption = pixelFont(13)
+        static let caption = pixelFont(captionSize)
         /// File names, counts, timers.
         static let data = pixelFont(13).monospacedDigit()
         /// The words in the HUD and in a transcript row.
-        static let transcript = pixelFont(15)
+        static let transcript = pixelFont(transcriptSize)
         /// Commands and paths.
         static let mono = SwiftUI.Font.custom(monoFace, size: 12)
         /// The name on a style tile.

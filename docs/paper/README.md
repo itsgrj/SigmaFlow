@@ -9,8 +9,13 @@ stays frozen as history.
 - Where: team SIGMA, folder Projects › SigmaFlow. Beside it: an Archive folder (retired files,
   never deleted) and "SigmaFlow Explorations" (`01M8MWXH1ABKWZQBPGF60QNKNH`, made 30 Nov 2026:
   ideas not built yet, one page per idea, dated; it carries a copy of the `DS` tokens it uses,
-  since masters cannot be cloned across files). One more file is planned: "SigmaFlow Website"
-  (from `site/`).
+  since masters cannot be cloned across files). An idea's chosen design sits alone on its page
+  (arrow icon); superseded drafts and directions not taken move to an Archive page at the foot of
+  the list (paper icon, below a divider), never beside the chosen screens. Comments are applied
+  to the chosen screen in place, never as a "new" copy next to it. "SigmaFlow Website"
+  (`01M8P4Q7DKYJ1FV4DCEBSCDG0Z`, made 30 Nov 2026) holds the website: its first page draws the
+  page brought up to 1.3.4 in both looks (light `site/index.html`, dark `site/linear.html`), each
+  with today's hero and the Right ⌘ key hero, waiting for Gokul's pick before `site/` changes.
 - Built fresh from the code and the app's own renders, not imported from Figma: Paper detaches
   components and variables on paste and drops glass, and the Figma file had been drawn by a
   beginner. Gokul asked for the standard an experienced design team would set.
@@ -130,3 +135,51 @@ Square since 28 Nov 2026.
   kind (meeting, several meetings, conversation, photo just opened, dictations, all learned,
   each fix as “heard” → “written” fading out past the box), and Meetings / Transcript /
   Delete question uses the meeting one.
+- 3 Dec 2026: the meetings list draws each name in columns (Explorations, "Meetings list: names
+  in columns, B shipped"). The date, day, time and length each sit in a column as wide as the
+  widest of its kind in the made-up library (date 79, day 36, time 64, length 51 on the
+  Meetings screens; 78, 34, 61, 52 on Conversations), times and lengths on the right, the stamp
+  in ink-secondary and the title in ink. Every "Name" row was rebuilt as a Name frame holding a
+  Stamp frame and a Title: Meetings / List / Default, Drop veil, Search, Recording and
+  Transcribing, Conversations / List / Default, and the flows Record a call, Transcribe a dropped
+  recording, Live notes in a room and Find a moment. Transcript headers and the delete
+  question keep the name as one line, as the app does.
+- 3 Dec 2026, drawing what 1.3.6 shipped. **Open in Finder** (Carbon `folder`, Secondary) is
+  the first header button on every Meetings and Conversations list screen and in the flows Record
+  a call, Transcribe a dropped recording, Find a moment and Live notes in a room. While a meeting
+  records, only Transcribe meeting and Record with key are hidden; Open in Finder stays. On
+  Conversations the "Notes control" frame is now a row holding the button and "Take notes with
+  key". **Styles**: the engine row reads Test key, Change (Change key is gone) on Custom styles /
+  Default, Editing a style and the Make a custom style flow; the open key is a "Key block" with
+  the key, Test key and Save key on one line and the Workspace ID field under it; new screens
+  Custom styles / Key works and Key not accepted carry the line Test key writes. **Updates**:
+  Your data now ends with the Updates card (it shipped in 1.3.4 but was only in Explorations):
+  Default shows it below the fold as the app does, and two new screens, Your data / Updates and
+  Update available, show the page scrolled to it. Update available has the sidebar's Update
+  SigmaFlow card with the silver badge drawn still (tokens `--color-badge-white`,
+  `--color-badge-hairline`, `--color-badge-ink`, `--spacing-badge-height`,
+  `--spacing-updates-app-icon`). Icons gained `checkmark--outline`.
+- 3 Dec 2026, the file brought up to 1.3.6. The Cover reads Matches 1.3.6 and every sidebar's
+  Version layer says 1.3.6 (the layers were named "1.3.3" after their text; now "Version"). The
+  Icons page holds all 59 files in Resources/Icons, in order (14 added: ai-generate, anthropic,
+  arrow--up-right, chevron--down, claude, document, in-progress, maximize, pause--filled,
+  play--filled--alt, popup, restart, volume--mute--filled, volume--up--filled). The call card's
+  second button is Audio only in the Overlay kit, on Overlays and in Record a call. The UPDATED
+  notice (removed from the app on 30 Nov) is gone from the Overlay kit and the Overlays page, and
+  the kit's note no longer names it. Every Dictionary row has a Learned column
+  (`--container-tag-column`, 96) between the word and Edit, empty on rows without the tag, as
+  1.3.6 draws it: the screens, the List card master and Fix a word and SigmaFlow learns it. A
+  fourth Your data screen, Ready to relaunch, has the card's "1.3.7 is downloaded and ready" with
+  Relaunch to update to 1.3.7 and the sidebar's Relaunch card.
+- 3 Dec 2026: the call app on the meetings list is a pill in a lane of its own before Open
+  transcript (Explorations, "Meetings list: where the call app goes, pill shipped"), no longer a
+  phone and a name after the title. Each "Row / Meeting" has a "Call lane" (91 wide, the widest
+  pill, Google Meet, plus its padding and border) holding a "Call pill" (caption, ink-secondary,
+  `--spacing-hair` by `--spacing-field-label-gap`, `--color-border-strong`, `--radius-chip`)
+  between the Name line and the row's button; rows that were not calls, and a row still
+  transcribing, have an empty "Call lane / Empty" of the same width. The Name frame and its Title
+  now fill and truncate (flex 1 1 0). The "Call source" frames and their phones are gone from
+  Meetings / List / Default, Recording, Transcribing, Search and Drop veil, and from the flows
+  Record a call (both list screens), Transcribe a dropped recording (both) and Find a moment.
+  The recording row has no lane, as in the app. Live notes in a room and Conversations had no
+  call rows.

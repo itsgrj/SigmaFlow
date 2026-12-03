@@ -341,6 +341,16 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
 - **Names**: `[ 13 Oct ] Tue 2.30 pm - 48 min`, English, en_US_POSIX; a rename keeps that and
   adds ` - <title>` (`MeetingNaming`). Renaming moves the folder, both files, and the .md's
   heading and Audio line.
+- **The list draws a name in columns** (3 Dec 2026, Paper Explorations "Meetings list: names
+  in columns", B; `MeetingName` and `NameColumns` in MeetingsPage.swift). As one line, the
+  dashes and titles wandered row to row, and Geist Pixel's digits differ in width ("1" 7.4 pt,
+  "4" 10.3), so spaces can't align them. Date and day sit left, time and length right, each
+  column as wide as the widest of its kind in the **whole library** (measured with AppKit in
+  `DS.Font.pixel` at `transcriptSize`), never only the rows on screen, so a search moves
+  nothing. The stamp is in secondary ink, the title in ink and the only part that truncates.
+  Display only: the folder keeps its name, and a name not in the app's shape is drawn as it
+  stands. Meetings and Conversations both; the transcript header and the delete question
+  still show the plain name.
 - **Transcription is whole-file, then joined.** Parakeet V3 hears the entire recording once
   (disk-backed for long files) and returns word timings; FluidAudio's **offline** diarizer
   reads the whole file separately; each word goes to the voice talking at its midpoint. The
@@ -479,8 +489,14 @@ picks A A A B):
 - **A call recording says where the call was** (4 Nov 2026, Gokul: a Cliq call and a
   meeting looked the same). The .md's `From:` line is the call app, or for a browser call
   the site (`CallSite`: "Zoho Cliq", "Google Meet"), and it is set for a recording started
-  by hand during a call too; a meeting with no call has none. The list shows it after the
-  name, a Carbon phone and the name in secondary ink (`CallSource`, MeetingsPage.swift).
+  by hand during a call too; a meeting with no call has none. The list shows it as a pill
+  (`CallPill`, MeetingsPage.swift, 3 Dec 2026; Paper Explorations "Meetings list: where the
+  call app goes", Mobbin 7) in a lane of its own at the end of the title's room, before Open
+  transcript: as wide as the widest app name in the library (`NameColumns.source`, capped
+  at `DS.Material.callPillMaxWidth`), empty on rooms, gone while the name is typed. Until
+  then it was a phone and the name right after the title, which started somewhere new on
+  every row. Not near the button as plain text: that read as a second button. The pill
+  does nothing when clicked.
   The site comes from asking the browser for its tabs' addresses at the start of the
   recording, through `osascript` as a child process (NSAppleScript off the main thread never
   got its reply; `NSAppleEventsUsageDescription`; one macOS question per browser),
