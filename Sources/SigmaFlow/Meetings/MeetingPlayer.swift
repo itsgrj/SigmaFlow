@@ -31,11 +31,17 @@ final class MeetingPlayer {
     private(set) var isPaused = false
     /// Seconds into it.
     private(set) var elapsed: TimeInterval = 0
+    /// How fast it plays, from the controls' 1×; kept from one recording to the next.
+    private(set) var rate: Float = 1
+    /// Sound off, from the controls' speaker; the place and the clock carry on.
+    private(set) var isMuted = false
 
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
     /// The one channel both sides are folded into.
     private let together = AVAudioMixerNode()
+    /// Speed without the chipmunk pitch, between the node and the mixer.
+    private let speed = AVAudioUnitTimePitch()
     private var file: AVAudioFile?
     /// Where the part now scheduled starts, in seconds; the node's clock counts from there.
     private var offset: TimeInterval = 0
@@ -48,6 +54,7 @@ final class MeetingPlayer {
 
     private init() {
         engine.attach(node)
+        engine.attach(speed)
         engine.attach(together)
         // A new output (AirPods in, a display's speakers) stops the engine; carry on there.
         NotificationCenter.default.addObserver(
@@ -68,7 +75,10 @@ final class MeetingPlayer {
                 Log.meetings.error("couldn't play \(url.lastPathComponent, privacy: .public)")
                 return
             }
-            engine.connect(node, to: together, format: file.processingFormat)
+            engine.connect(node, to: speed, format: file.processingFormat)
+            engine.connect(speed, to: together, format: file.processingFormat)
+            speed.rate = rate
+            together.outputVolume = isMuted ? 0 : 1
             engine.connect(together, to: engine.mainMixerNode, format: one)
             self.file = file
             playing = url
@@ -116,10 +126,29 @@ final class MeetingPlayer {
         offset = 0
     }
 
+    /// The next speed along `DS.Motion.playbackRates`, back to 1× after the last.
+    func nextRate() {
+        let rates = DS.Motion.playbackRates
+        rate = rates[((rates.firstIndex(of: rate) ?? 0) + 1) % rates.count]
+        speed.rate = rate
+        if let video {
+            video.defaultRate = rate
+            if !isPaused { video.rate = rate }
+        }
+    }
+
+    func toggleMute() {
+        isMuted.toggle()
+        together.outputVolume = isMuted ? 0 : 1
+        video?.isMuted = isMuted
+    }
+
     private func playVideo(_ url: URL, from time: TimeInterval?) {
         if url != playing || video == nil {
             stop()
             let player = AVPlayer(url: url)
+            player.defaultRate = rate
+            player.isMuted = isMuted
             video = player
             playing = url
             videoEnded = NotificationCenter.default.addObserver(
@@ -131,7 +160,7 @@ final class MeetingPlayer {
         } else if let time {
             seekVideo(to: time)
         } else if isPaused {
-            video?.play()
+            video?.playImmediately(atRate: rate)
             isPaused = false
             tick()
         }
@@ -140,7 +169,7 @@ final class MeetingPlayer {
     private func seekVideo(to time: TimeInterval) {
         guard let video else { return }
         video.seek(to: CMTime(seconds: max(0, time), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        video.play()
+        video.playImmediately(atRate: rate)
         isPaused = false
         elapsed = time
         tick()

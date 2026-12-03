@@ -395,8 +395,38 @@ enum DS {
         static let videoColumn: CGFloat = 380
         static let videoPoster = CGSize(width: 760, height: 480)
         static let videoKnob: CGFloat = 6
+        /// The meeting player, after the one on linear.app (Gokul, 3 Dec 2026): one row of
+        /// white glyphs, a track this tall, the line marking the pointer's place on it, the
+        /// glyphs' size, the gaps between them, and the shadow that keeps them readable over a
+        /// bright picture (a shadow, not a gradient).
+        static let playerTrack: CGFloat = 3
+        static let playerMarker = CGSize(width: 1, height: 18)
+        static let playerGlyph: CGFloat = 13
+        static let playerGap: CGFloat = 12
+        static let playerInset: CGFloat = 14
+        static let playerShadow = SwiftUI.Color.black.opacity(0.55)
+        static let playerShadowRadius: CGFloat = 3
+        /// The pointer over a playing picture: a plus in a ring, this wide.
+        static let playerCursor: CGFloat = 30
+        static let playerCursorRing = SwiftUI.Color.white.opacity(0.28)
+        static let playerCursorFill = SwiftUI.Color.white.opacity(0.12)
         /// A speaker's name field in the speakers row, while it is being renamed.
         static let speakerFieldWidth: CGFloat = 180
+        /// Changing a transcript by hand (3 Dec 2026): the line's field, the speaker menu's
+        /// chevron, the "Change these too?" panel and its list before it scrolls, the Play
+        /// beside each place, and the question before Transcribe again.
+        static let lineEditorPadY: CGFloat = 6
+        static let speakerChevron: CGFloat = 10
+        static let fixPanelWidth: CGFloat = 460
+        static let fixPanelListHeight: CGFloat = 260
+        static let fixPlay: CGFloat = 22
+        static let askFirstWidth: CGFloat = 380
+        /// A meeting's summary (3 Dec 2026): the widest its words run, and the air between
+        /// the lines of its opening sentence.
+        static let summaryMeasure: CGFloat = 620
+        static let summaryLineSpacing: CGFloat = 5
+        /// Each of Copy and Download as an icon, once the summary's tabs share the bar.
+        static let iconPairWidth: CGFloat = 34
         /// While a transcript plays, the line playing is brought to this height in the card
         /// (a third of the way down), and a press that moves less than `clickSlop` points
         /// before it lets go is a click on a line, not a drag across its words.
@@ -765,6 +795,8 @@ enum DS {
 
     /// Quick and quiet. Nothing blinks, nothing bounces.
     enum Motion {
+        /// The player's 1×, a click at a time, back to 1× after the last.
+        static let playbackRates: [Float] = [1, 1.25, 1.5, 2]
         static let press = Animation.easeOut(duration: 0.05)
         static let release = Animation.easeOut(duration: 0.08)
         static let panel = Animation.easeInOut(duration: 0.15)

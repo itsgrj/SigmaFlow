@@ -53,6 +53,11 @@ Settings, Connections.
   model or your own model on this Mac, it stays on your Mac. With Claude or OpenRouter, it is
   sent to that company with your own key, under that company's terms, and only while you
   hold the key and ask.
+- A meeting or conversation is summarized only when you press Summarize on it, by the same AI
+  model. With Apple's model or your own model on this Mac, its transcript stays on your Mac.
+  With Claude or OpenRouter, its transcript is sent to that company with your own key, under
+  that company's terms. The summary is saved in that recording's file in your SigmaFlow
+  folder, and nowhere else.
 
 SigmaFlow never sells, shares or uses any of this for advertising, and nobody at SigmaFlow
 can see it.

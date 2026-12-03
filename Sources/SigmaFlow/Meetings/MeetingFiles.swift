@@ -54,6 +54,8 @@ struct Meeting: Identifiable, Hashable, Sendable {
     /// Voices told apart, from the Speakers line. Two voices can share a name (Gokul, 14 Oct
     /// 2026, 3B), so the labels alone undercount.
     var speakers: Int? = nil
+    /// Written when Summarize was pressed, above the transcript in the .md.
+    var summary: MeetingSummary? = nil
     /// Live notes' camera photos in the folder's Photos folder, for the list's stacks.
     var photos: [URL] = []
 
@@ -251,18 +253,41 @@ enum MeetingMarkdown {
         out += "Audio: \(audioFileName)\n\n"
         out += "| Time | Transcription |\n"
         out += "|---|---|\n"
-        for line in lines {
-            let who = line.speaker.map { "**\($0):** " } ?? ""
-            // A photo shows in its row in any Markdown app; the file sits beside the .md, and
-            // what is in it, once read, is its image text.
-            let photos = line.photos.map { " " + image($0, line.descriptions[$0]) }.joined()
-            // A screenshot row: the picture where the words go.
-            let words = line.isScreenshot
-                ? line.screens.map { image($0, line.descriptions[$0]) }.joined(separator: " ")
-                : who + escaped(line.text)
-            out += "| [\(MeetingNaming.clock(line.start))]\(photos) | \(words) |\n"
-        }
+        for line in lines { out += rowText(line) + "\n" }
         return out
+    }
+
+    /// One row of the table, as `render` writes it.
+    static func rowText(_ line: MeetingLine) -> String {
+        let who = line.speaker.map { "**\($0):** " } ?? ""
+        // A photo shows in its row in any Markdown app; the file sits beside the .md, and
+        // what is in it, once read, is its image text.
+        let photos = line.photos.map { " " + image($0, line.descriptions[$0]) }.joined()
+        // A screenshot row: the picture where the words go.
+        let words = line.isScreenshot
+            ? line.screens.map { image($0, line.descriptions[$0]) }.joined(separator: " ")
+            : who + escaped(line.text)
+        return "| [\(MeetingNaming.clock(line.start))]\(photos) | \(words) |"
+    }
+
+    /// The transcript with some of its rows changed by hand (Gokul, 3 Dec 2026: a word, a line,
+    /// who said it), by their place among the rows, as `parse` numbers them. Every other byte
+    /// of the file stays as it was, hand edits and image text included.
+    static func changingRows(_ text: String, _ changed: [Int: MeetingLine]) -> String {
+        var index = 0
+        return text.components(separatedBy: "\n").map { line in
+            guard line.trimmingCharacters(in: .whitespaces).hasPrefix("| ["), row(line.trimmingCharacters(in: .whitespaces)) != nil else { return line }
+            defer { index += 1 }
+            return changed[index].map(rowText) ?? line
+        }.joined(separator: "\n")
+    }
+
+    /// The Speakers line set to `count`, for a line moved to a new speaker. It is otherwise
+    /// written at transcription and never counted from labels (two voices can share a name).
+    static func settingSpeakers(_ text: String, to count: Int) -> String {
+        text.components(separatedBy: "\n").map { line in
+            line.trimmingCharacters(in: .whitespaces).hasPrefix("Speakers: ") ? "Speakers: \(count)  " : line
+        }.joined(separator: "\n")
     }
 
     struct Parsed {

@@ -49,6 +49,16 @@ struct MeetingTranscriptView: View {
     @State private var claude = ClaudeConnection.shared
     /// Ask Claude's questions are open under it (docs/mockups/ask-claude.html, 4C).
     @State private var isAsking = false
+    /// The line open to be changed (a double click), and what is typed in it.
+    @State private var editingRow: Int?
+    @State private var draft = ""
+    /// A word just fixed whose other places are offered, on the row it was fixed in, with
+    /// the lines as they were then (the places point into them).
+    @State private var fix: (row: Int, fix: WordFix, lines: [MeetingLine])?
+    /// Transcribe again asked for: it replaces every change, so it asks first (2C).
+    @State private var redoLanguage: MeetingLanguage?
+    @State private var summaries = MeetingSummaries.shared
+    @State private var tab: SummaryTabs.Tab = .transcript
     @Environment(\.isSnapshotting) private var isSnapshotting
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -82,6 +92,21 @@ struct MeetingTranscriptView: View {
     /// a moment opened the transcript: a search that found it by meaning fades nothing.
     private var fadesMisses: Bool { focusRow == nil && meeting.lines.contains(where: isHit) }
 
+    // MARK: The summary (4B; beside a video, 4A)
+
+    private var isSummarizing: Bool { summaries.isWriting(meeting) }
+    private var summaryFailure: String? { summaries.failed[meeting.id] }
+    /// What has come while it writes, else the one in the .md.
+    private var shownSummary: MeetingSummary? { summaries.writing[meeting.id] ?? meeting.summary }
+    /// The tabs show once there is a summary, or one is being written or just failed.
+    private var hasSummary: Bool { shownSummary != nil || isSummarizing || summaryFailure != nil }
+    private var showsSummary: Bool { hasSummary && tab == .summary }
+
+    private func summarize() {
+        tab = .summary
+        summaries.summarize(meeting, in: library)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             AppButton(title: backTitle, icon: "arrow--left", action: onBack)
@@ -95,8 +120,12 @@ struct MeetingTranscriptView: View {
                     HStack(alignment: .top, spacing: 0) {
                         MeetingVideoColumn(meeting: meeting, video: video)
                         Rectangle().fill(DS.Color.border).frame(width: DS.Border.hairline)
-                        VStack(spacing: 0) { transcript }
+                        VStack(spacing: 0) {
+                            if showsSummary { summaryBody(isNarrow: true) } else { transcript }
+                        }
                     }
+                } else if showsSummary {
+                    summaryBody(isNarrow: false)
                 } else {
                     transcript
                 }
@@ -127,6 +156,20 @@ struct MeetingTranscriptView: View {
             }
         }
         .onExitCommand { isAsking = false }
+        .overlay {
+            if let redoLanguage {
+                AskFirstQuestion(
+                    title: "Transcribe again as \(redoLanguage.label)?",
+                    detail: "SigmaFlow hears the recording again, and any changes you made to this transcript are replaced.",
+                    confirm: "Transcribe again",
+                    onCancel: { self.redoLanguage = nil },
+                    onConfirm: {
+                        self.redoLanguage = nil
+                        editingRow = nil
+                        library.transcribe(meeting, language: redoLanguage)
+                    })
+            }
+        }
         // Leaving the transcript (back, another page, the window closed) stops the audio.
         .onDisappear {
             player.stop()
@@ -179,34 +222,15 @@ struct MeetingTranscriptView: View {
             // First call on the width, so the rename field is offered everything Play leaves.
             .layoutPriority(1)
             Spacer(minLength: 0)
-            // "Play 48 min": obviously audio, so it does not say so, and no format (Gokul).
-            // It plays here, in SigmaFlow, and while it does the same button pauses it, with
-            // how far it has got; Play then carries on from there (2A). Handed to another app
-            // it played with nothing to stop it.
+            // Play left the header on 3 Dec 2026 (Gokul: away from what it plays). It is the
+            // transcript bar now, or on the video itself. Summarize sits beside Ask Claude until
+            // the meeting has a summary; it never runs by itself.
             HStack(alignment: .top, spacing: DS.Space.snug) {
-                askClaude
-                Group {
-                    if let played = meeting.playbackURL, isLoaded {
-                        if player.isPaused {
-                            AppButton(title: "Play \(MeetingNaming.clock(player.elapsed))", kind: .secondary, icon: "play") {
-                                player.play(played)
-                            }
-                        } else {
-                            AppButton(title: "Pause \(MeetingNaming.clock(player.elapsed))", kind: .secondary, icon: "pause") {
-                                player.pause()
-                            }
-                        }
-                    } else {
-                        AppButton(
-                            title: "Play \(MeetingNaming.length(meeting.duration))", kind: .secondary, icon: "play",
-                            isEnabled: meeting.playbackURL != nil
-                        ) {
-                            if let played = meeting.playbackURL { player.play(played) }
-                        }
-                    }
+                if !hasSummary, !meeting.lines.isEmpty, redoProgress == nil {
+                    AppButton(title: "Summarize", kind: .secondary, icon: "ai-generate", action: summarize)
+                        .fixedSize()
                 }
-                // Play never gives way to the title; the rename field does.
-                .fixedSize()
+                askClaude
             }
         }
     }
@@ -217,7 +241,8 @@ struct MeetingTranscriptView: View {
     @ViewBuilder
     private var askClaude: some View {
         if claude.status != .claudeNotInstalled {
-            AppButton(title: "Ask Claude", kind: .secondary, icon: "anthropic") {
+            // Claude's own mark, not Anthropic's (Gokul, 3 Dec 2026).
+            AppButton(title: "Ask Claude", kind: .secondary, icon: "claude") {
                 if claude.status == .connected { isAsking.toggle() } else { claude.connect() }
             }
             .fixedSize()
@@ -239,33 +264,94 @@ struct MeetingTranscriptView: View {
     private var bar: some View {
         HStack(spacing: 0) {
             if meeting.videoURL != nil {
+                // Over the video column; the tabs start where the lines do.
                 Eyebrow("Video", color: DS.Color.dim)
+                    .frame(width: hasSummary ? DS.Material.videoColumn - DS.Space.rowPadX + DS.Border.hairline : nil, alignment: .leading)
+                if hasSummary { SummaryTabs(selection: $tab).padding(.leading, DS.Space.rowPadX) }
+                Spacer(minLength: DS.Space.roomy)
             } else {
-                Eyebrow("Time", color: DS.Color.dim)
-                    .frame(width: DS.Material.transcriptTimeColumn, alignment: .leading)
-                Eyebrow("Transcription", color: DS.Color.dim)
+                if hasSummary { SummaryTabs(selection: $tab).padding(.trailing, DS.Space.wide) }
+                // The player, where Time and Transcription were (pick A, 3 Dec 2026). It stays
+                // on the Summary tab: a point's time plays here.
+                PlayerControls(url: meeting.playbackURL, duration: meeting.duration)
+                    .padding(.trailing, DS.Space.wide)
             }
-            Spacer(minLength: DS.Space.roomy)
-            TranscribeAgainMenu(current: meeting.language ?? .english, isBusy: redoProgress != nil) { language in
-                library.transcribe(meeting, language: language)
+            if showsSummary {
+                summaryActions
+            } else {
+                transcriptActions
             }
-            .padding(.trailing, DS.Space.snug)
-            EqualWidthPair {
-                PairButton(icon: didCopy ? "checkmark" : "copy", title: didCopy ? "Copied" : "Copy", format: didCopy ? nil : "(.md)") {
-                    copyTranscript()
-                }
-                PairButton(icon: "download", title: "Download", format: "(.md)", hasLeadingRule: true) {
-                    if let file = meeting.transcriptURL { NSWorkspace.shared.activateFileViewerSelecting([file]) }
-                }
-            }
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Color.border, lineWidth: DS.Border.hairline))
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.control))
         }
         .padding(.leading, DS.Space.rowPadX)
         .padding(.trailing, DS.Space.snug)
         .frame(height: DS.Material.transcriptBarHeight)
         .background(DS.Color.editorFill)
         .overlay(alignment: .bottom) { CardDivider() }
+    }
+
+    @ViewBuilder
+    private var transcriptActions: some View {
+        TranscribeAgainMenu(current: meeting.language ?? .english, isBusy: redoProgress != nil) { language in
+            redoLanguage = language
+        }
+        .padding(.trailing, DS.Space.snug)
+        if hasSummary {
+            // Two icons once the tabs take the room (4A's narrow bar).
+            IconPair(
+                first: (didCopy ? "checkmark" : "copy", "Copy (.md)", copyTranscript),
+                second: ("download", "Show the .md in Finder", showTranscript))
+        } else {
+            copyAndDownload
+        }
+    }
+
+    /// Write again, or Stop while it writes, and Copy for the summary.
+    @ViewBuilder
+    private var summaryActions: some View {
+        if isSummarizing {
+            AppButton(title: "Stop", kind: .tertiary, compact: true) { summaries.stop(meeting) }
+                .fixedSize()
+        } else {
+            AppButton(title: "Write again", kind: .tertiary, icon: "renew", compact: true) { summarize() }
+                .fixedSize()
+                .padding(.trailing, DS.Space.snug)
+            IconPair(first: (didCopy ? "checkmark" : "copy", "Copy the summary", copySummary), second: nil)
+        }
+    }
+
+    private var copyAndDownload: some View {
+            EqualWidthPair {
+                PairButton(icon: didCopy ? "checkmark" : "copy", title: didCopy ? "Copied" : "Copy", format: didCopy ? nil : "(.md)") {
+                    copyTranscript()
+                }
+                PairButton(icon: "download", title: "Download", format: "(.md)", hasLeadingRule: true, action: showTranscript)
+            }
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Color.border, lineWidth: DS.Border.hairline))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.control))
+    }
+
+    private func showTranscript() {
+        if let file = meeting.transcriptURL { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+    }
+
+    private func copySummary() {
+        guard let summary = meeting.summary else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(summary.markdown, forType: .string)
+        didCopy = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(DS.Motion.statusHold))
+            didCopy = false
+        }
+    }
+
+    private func summaryBody(isNarrow: Bool) -> some View {
+        MeetingSummaryBody(
+            summary: shownSummary, isWriting: isSummarizing, failure: summaryFailure, isNarrow: isNarrow,
+            onPlay: { time in
+                if let played = meeting.playbackURL { player.play(played, from: time) }
+            },
+            onTryAgain: summarize)
     }
 
     /// The file itself, so what lands on the clipboard is exactly the .md.
@@ -333,12 +419,37 @@ struct MeetingTranscriptView: View {
                     isFocused: index == focusRow,
                     isPlaying: index == playingRow,
                     removed: removedPicture?.path,
-                    canPlay: meeting.playbackURL != nil && !isCovered && !isAsking,
+                    canPlay: meeting.playbackURL != nil && !isCovered && !isAsking && redoLanguage == nil,
                     onPlay: {
                         if let played = meeting.playbackURL { player.play(played, from: line.start) }
                     },
                     onDelete: onDeletePicture,
-                    onUndo: { library.undoPicture() })
+                    onUndo: { library.undoPicture() },
+                    canChange: removedPicture == nil && redoProgress == nil,
+                    isEditing: index == editingRow,
+                    draft: $draft,
+                    onEdit: {
+                        draft = line.text
+                        fix = nil
+                        editingRow = index
+                        // The sound stops while a line is changed (Gokul, 3 Dec 2026); the
+                        // first click of the double click had started it.
+                        if isLoaded, !player.isPaused { player.pause() }
+                    },
+                    onSave: { save(index) },
+                    onCancel: { editingRow = nil },
+                    speakers: meeting.speakerLabels,
+                    onSpeaker: { moveSpeaker(index, to: $0) },
+                    fix: fix?.row == index ? fix.map { ($0.fix, $0.lines) } : nil,
+                    onFixPlay: { time in
+                        if let played = meeting.playbackURL { player.play(played, from: time) }
+                    },
+                    onFixDone: { ticked in
+                        if let fix, !ticked.isEmpty {
+                            library.change(meeting, rows: TranscriptFixes.apply(fix.fix, ticked: ticked, to: fix.lines))
+                        }
+                        fix = nil
+                    })
                     .id(index)
                 if index < lines.count - 1 { CardDivider() }
             }
@@ -346,6 +457,41 @@ struct MeetingTranscriptView: View {
             // the left, as every list's does, down to this recording's own.
             FaintDelete(title: "Delete \(library.noun)", leading: { PathBar(folder: meeting.folder) }, action: onDelete)
         }
+    }
+
+    // MARK: Changing it
+
+    /// The line saved into the .md; when what changed was a word that is elsewhere in the
+    /// meeting too, its other places are offered, nothing ticked (1C).
+    private func save(_ index: Int) {
+        guard editingRow == index, meeting.lines.indices.contains(index) else { return }
+        editingRow = nil
+        let old = meeting.lines[index]
+        let typed = draft
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard !typed.isEmpty, typed != old.text else { return }
+        var line = old
+        line.text = typed
+        var lines = meeting.lines
+        lines[index] = line
+        library.change(meeting, rows: [index: line])
+        guard let change = TranscriptFixes.change(from: old.text, to: typed) else { return }
+        let places = TranscriptFixes.places(of: change.old, in: lines)
+        if !places.isEmpty {
+            fix = (index, WordFix(old: change.old, new: change.new, places: places), lines)
+        }
+    }
+
+    /// The line given to another speaker, or to a new one, which adds to the Speakers count.
+    private func moveSpeaker(_ index: Int, to speaker: String) {
+        guard meeting.lines.indices.contains(index), meeting.lines[index].speaker != speaker else { return }
+        var line = meeting.lines[index]
+        line.speaker = speaker
+        let isNew = !meeting.speakerLabels.contains(speaker)
+        library.change(meeting, rows: [index: line], speakers: isNew ? meeting.speakerCount + 1 : nil)
     }
 }
 
@@ -366,6 +512,19 @@ private struct TranscriptRow: View {
     var onPlay: @MainActor () -> Void = {}
     let onDelete: (_ path: String, _ time: Double, _ isScreenshot: Bool) -> Void
     let onUndo: () -> Void
+    /// The line can be changed by hand: not while a picture's Undo shows or it is being heard again.
+    var canChange = false
+    var isEditing = false
+    var draft: Binding<String> = .constant("")
+    var onEdit: () -> Void = {}
+    var onSave: () -> Void = {}
+    var onCancel: () -> Void = {}
+    var speakers: [String] = []
+    var onSpeaker: (String) -> Void = { _ in }
+    /// A word fixed here whose other places are offered.
+    var fix: (fix: WordFix, lines: [MeetingLine])?
+    var onFixPlay: (Double) -> Void = { _ in }
+    var onFixDone: (Set<WordFix.Place>) -> Void = { _ in }
     @Environment(\.isSnapshotting) private var isSnapshotting
 
     private func time(_ path: String) -> Double {
@@ -396,16 +555,36 @@ private struct TranscriptRow: View {
                 }
             }
             .frame(width: DS.Material.transcriptTimeColumn, alignment: .leading)
-            VStack(alignment: .leading, spacing: DS.Space.tight) {
-                // A screenshot row: the picture where the words go.
-                ForEach(line.screens, id: \.self) { path in
-                    picture(path, isScreenshot: true)
-                }
-                if let speaker = line.speaker {
-                    // A name reads the same as a number (Gokul, 14 Oct 2026, 2B).
-                    Eyebrow(speaker, color: DS.Color.dim)
-                }
-                if !line.isScreenshot {
+            words
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, DS.Space.rowPadX)
+        .padding(.vertical, DS.Space.rowPadY)
+        .background(isFocused || isPlaying || isEditing ? DS.Color.selectedFill : Color.clear)
+        .background {
+            // Not on a row whose Undo is showing: clicking Undo shouldn't also play. Not in a
+            // snapshot run: the renderer paints AppKit views as its stand-in. Not while the
+            // line is open: a click there places the cursor. A double click opens it (2A).
+            if canPlay, !isSnapshotting, !hasUndo, !isEditing {
+                ClickArea(showsHand: true, onDoubleClick: doubleClick, onClick: onPlay)
+            }
+        }
+        .opacity(isFaded ? DS.Material.searchFadeOpacity : 1)
+        .popover(isPresented: showsFix, arrowEdge: .bottom) { fixPanel }
+    }
+
+    /// The speaker, then the words, or the line open to be changed.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: DS.Space.tight) {
+            // A screenshot row: the picture where the words go.
+            ForEach(line.screens, id: \.self) { path in
+                picture(path, isScreenshot: true)
+            }
+            if let speaker = line.speaker { speakerLabel(speaker) }
+            if !line.isScreenshot {
+                if isEditing {
+                    LineEditor(draft: draft, onSave: onSave, onCancel: onCancel)
+                } else {
                     Text(underlined(line.text))
                         .font(DS.Font.body)
                         .foregroundStyle(DS.Color.ink)
@@ -413,17 +592,36 @@ private struct TranscriptRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, DS.Space.rowPadX)
-        .padding(.vertical, DS.Space.rowPadY)
-        .background(isFocused || isPlaying ? DS.Color.selectedFill : Color.clear)
-        .background {
-            // Not on a row whose Undo is showing: clicking Undo shouldn't also play. Not in a
-            // snapshot run: the renderer paints AppKit views as its stand-in.
-            if canPlay, !isSnapshotting, !hasUndo { ClickArea(onClick: onPlay) }
+    }
+
+    /// A name reads the same as a number (Gokul, 14 Oct 2026, 2B). It is a menu: who said it
+    /// can be changed (3A).
+    @ViewBuilder
+    private func speakerLabel(_ speaker: String) -> some View {
+        if canChange, !isSnapshotting, speakers.contains(speaker) {
+            SpeakerMenu(current: speaker, speakers: speakers, onPick: onSpeaker)
+        } else {
+            Eyebrow(speaker, color: DS.Color.dim)
         }
-        .opacity(isFaded ? DS.Material.searchFadeOpacity : 1)
+    }
+
+    private var doubleClick: (@MainActor () -> Void)? {
+        guard canChange, !line.isScreenshot else { return nil }
+        let edit = onEdit
+        return { edit() }
+    }
+
+    private var showsFix: Binding<Bool> {
+        let done = onFixDone
+        return Binding(get: { fix != nil }, set: { if !$0 { done([]) } })
+    }
+
+    @ViewBuilder
+    private var fixPanel: some View {
+        if let fix {
+            WordFixPanel(fix: fix.fix, lines: fix.lines, onPlay: onFixPlay, onLeave: { onFixDone([]) }, onChange: onFixDone)
+        }
     }
 
     private var hasUndo: Bool {
@@ -616,6 +814,48 @@ private struct PairButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .handCursor()
+    }
+}
+
+/// Copy and Download as two icons, joined like the pair, once the summary's tabs take the bar's
+/// room; a second of nil is Copy alone.
+private struct IconPair: View {
+    let first: (icon: String, help: String, action: () -> Void)
+    let second: (icon: String, help: String, action: () -> Void)?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            IconPairButton(icon: first.icon, help: first.help, action: first.action)
+            if let second {
+                Rectangle().fill(DS.Color.border).frame(width: DS.Border.hairline)
+                IconPairButton(icon: second.icon, help: second.help, action: second.action)
+            }
+        }
+        .fixedSize()
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Color.border, lineWidth: DS.Border.hairline))
+        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.control))
+    }
+}
+
+private struct IconPairButton: View {
+    let icon: String
+    let help: String
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            CarbonIcon(name: icon, size: DS.Control.iconSizeTiny)
+                .foregroundStyle(isHovering ? DS.Color.ink : DS.Color.inkSecondary)
+                .frame(width: DS.Material.iconPairWidth, height: DS.Control.height - DS.Space.tight)
+                .background(isHovering ? DS.Color.hoverFill : Color.clear)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
         .onHover { isHovering = $0 }
         .handCursor()
     }

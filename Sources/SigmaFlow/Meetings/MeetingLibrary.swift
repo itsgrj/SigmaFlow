@@ -231,8 +231,10 @@ final class MeetingLibrary {
         guard audio != nil || transcript != nil else { return nil }
 
         var parsed = MeetingMarkdown.Parsed()
+        var summary: MeetingSummary?
         if let transcript, let text = try? String(contentsOf: transcript, encoding: .utf8) {
             parsed = MeetingMarkdown.parse(text)
+            summary = MeetingSummary.inFile(text)
         }
         let created = (audio ?? transcript).flatMap {
             try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate
@@ -241,7 +243,7 @@ final class MeetingLibrary {
         return Meeting(
             folder: folder, audioURL: audio, videoURL: video, transcriptURL: transcript,
             date: parsed.date ?? created ?? Date.distantPast, duration: duration, lines: parsed.lines,
-            app: parsed.app, language: parsed.language, speakers: parsed.speakers, photos: photos)
+            app: parsed.app, language: parsed.language, speakers: parsed.speakers, summary: summary, photos: photos)
     }
 
     nonisolated static func audioSeconds(_ url: URL) -> Double {
@@ -431,6 +433,42 @@ final class MeetingLibrary {
         }
         reload()
         if let updated = self.meeting(meeting.id) { learnVoices(updated) }
+    }
+
+    /// Rows changed by hand on the transcript (Gokul, 3 Dec 2026): a word fixed, a line
+    /// reworded, a line moved to another speaker. Written into the .md, row by row, so the
+    /// folder stays the record; search reads the changed lines again, and a speaker change
+    /// relearns the named voices. `speakers` is the new Speakers count when a line went to a
+    /// new speaker.
+    func change(_ meeting: Meeting, rows: [Int: MeetingLine], speakers: Int? = nil) {
+        guard !rows.isEmpty, progress[meeting.id] == nil, let url = meeting.transcriptURL,
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        var changed = MeetingMarkdown.changingRows(text, rows)
+        if let speakers { changed = MeetingMarkdown.settingSpeakers(changed, to: speakers) }
+        do {
+            try changed.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            Log.meetings.error("transcript change failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        let speakerMoved = rows.contains { meeting.lines.indices.contains($0.key) && meeting.lines[$0.key].speaker != $0.value.speaker }
+        reload()
+        guard let updated = self.meeting(meeting.id) else { return }
+        PictureReader.shared.enqueue(updated, in: self)
+        if speakerMoved { learnVoices(updated) }
+    }
+
+    /// A summary just written, into the meeting's .md above the transcript.
+    func setSummary(_ summary: MeetingSummary, for id: String) {
+        guard let meeting = self.meeting(id), progress[id] == nil, let url = meeting.transcriptURL,
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        do {
+            try MeetingSummary.setting(summary, in: text).write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            Log.meetings.error("summary write failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        reload()
     }
 
     /// The number a speaker had before it was named: its place among the speakers, or the

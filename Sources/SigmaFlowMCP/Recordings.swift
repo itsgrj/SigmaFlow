@@ -42,6 +42,9 @@ enum Recordings {
         let date: Date
         let facts: [String: String]
         let rows: [Row]
+        /// The summary the app wrote when Summarize was pressed, as it stands in the .md
+        /// (`## Summary` up to the table), or nil.
+        var summary: String? = nil
     }
 
     struct Row {
@@ -89,14 +92,32 @@ enum Recordings {
         }
         var facts: [String: String] = [:]
         var rows: [Row] = []
+        var summary: String?
         if let transcript, let text = try? String(contentsOf: transcript, encoding: .utf8) {
             (facts, rows) = parse(text)
+            summary = summaryBlock(text)
         }
         let created = (audio ?? transcript).flatMap { try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate }
         let date = facts["Date"].flatMap { longDate.date(from: $0) } ?? created ?? .distantPast
         return Recording(
             kind: kind, folder: folder, transcript: transcript, audio: audio,
-            photos: pictures("Photos"), screens: pictures("Screens"), date: date, facts: facts, rows: rows)
+            photos: pictures("Photos"), screens: pictures("Screens"), date: date, facts: facts, rows: rows,
+            summary: summary)
+    }
+
+    /// The lines between `## Summary` and the table, keep in step with the app's
+    /// `MeetingSummary.inFile`.
+    static func summaryBlock(_ text: String) -> String? {
+        let lines = text.components(separatedBy: .newlines)
+        guard let start = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "## Summary" }) else { return nil }
+        var out: [String] = []
+        for line in lines[(start + 1)...] {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("| ") || trimmed.hasPrefix("## ") { break }
+            out.append(line)
+        }
+        let block = out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return block.isEmpty ? nil : block
     }
 
     /// The app's "Tuesday 13 October 2026, 2.30 pm".
@@ -377,6 +398,13 @@ enum RecordingTools {
             return out.joined() + "\n\nIt has no transcript yet: the app has not finished transcribing it, or it failed."
         }
         let rows = r.rows.filter { $0.start >= from && $0.start <= to }
+        // The app's summary first, when the person asked for one: its points carry the time
+        // of the line they came from.
+        if let written = r.summary, from == 0, !to.isFinite {
+            out.append("")
+            out.append("Summary (written in SigmaFlow when the person pressed Summarize):")
+            out.append(written)
+        }
         out.append("")
         out.append(from > 0 || to.isFinite ? "Transcript from \(Recordings.clock(from)) to \(to.isFinite ? Recordings.clock(to) : "the end"):" : "Transcript:")
         out += rows.map(line)
