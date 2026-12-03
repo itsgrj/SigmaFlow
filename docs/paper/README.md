@@ -139,3 +139,15 @@ Square since 28 Nov 2026.
   Transcribing, Conversations / List / Default, and the flows Record a call, Transcribe a dropped
   recording, Live notes in a room and Find a moment. Transcript headers and the delete
   question keep the name as one line, as the app does.
+- 3 Dec 2026: the call app on the meetings list is a pill in a lane of its own before Open
+  transcript (Explorations, "Meetings list: where the call app goes, pill shipped"), no longer a
+  phone and a name after the title. Each "Row / Meeting" has a "Call lane" (91 wide, the widest
+  pill, Google Meet, plus its padding and border) holding a "Call pill" (caption, ink-secondary,
+  `--spacing-hair` by `--spacing-field-label-gap`, `--color-border-strong`, `--radius-chip`)
+  between the Name line and the row's button; rows that were not calls, and a row still
+  transcribing, have an empty "Call lane / Empty" of the same width. The Name frame and its Title
+  now fill and truncate (flex 1 1 0). The "Call source" frames and their phones are gone from
+  Meetings / List / Default, Recording, Transcribing, Search and Drop veil, and from the flows
+  Record a call (both list screens), Transcribe a dropped recording (both) and Find a moment.
+  The recording row has no lane, as in the app. Live notes in a room and Conversations had no
+  call rows.
