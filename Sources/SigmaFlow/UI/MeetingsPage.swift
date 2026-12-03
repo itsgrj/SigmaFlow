@@ -485,6 +485,8 @@ struct MeetingsPage: View {
     private var rows: some View {
         VStack(spacing: 0) {
             let all = groups
+            // From every meeting, not only the ones a search shows, so nothing moves as you type.
+            let columns = NameColumns.widest(in: library.meetings)
             ForEach(Array(all.enumerated()), id: \.offset) { groupIndex, group in
                 DayLabel(text: group.label)
                 ForEach(Array(group.items.enumerated()), id: \.element.id) { itemIndex, item in
@@ -497,6 +499,7 @@ struct MeetingsPage: View {
                         let hit = currentHits?[meeting.id]
                         MeetingRow(
                             meeting: meeting,
+                            columns: columns,
                             photos: kind == .conversations ? meeting.photos : [],
                             seed: seed,
                             // Its moments say where the words are; the old line is for before they come.
@@ -649,6 +652,7 @@ private struct AddingRow: View {
 
 private struct MeetingRow: View {
     let meeting: Meeting
+    let columns: NameColumns
     /// A conversation's camera photos, shown as stacks before the row's button.
     let photos: [URL]
     let seed: UInt64
@@ -697,11 +701,7 @@ private struct MeetingRow: View {
                     }, onCancel: { isEditing = false })
                 } else {
                     HStack(spacing: DS.Space.snug) {
-                        Text(meeting.name)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .font(DS.Font.transcript)
-                            .foregroundStyle(DS.Color.ink)
+                        MeetingName(meeting: meeting, columns: columns)
                         if let app = meeting.app {
                             CallSource(app: app)
                         }
@@ -765,6 +765,128 @@ private struct MeetingRow: View {
         } else {
             AppButton(title: "Open transcript", trailingIcon: "arrow--right", action: onOpen)
         }
+    }
+}
+
+/// A meeting's name in columns (3 Dec 2026, Paper Explorations, "Meetings list: names in
+/// columns", B). Written as one line, every part started where the one before it ended, so
+/// the dashes and the titles wandered from row to row; and Geist Pixel's digits are not one
+/// width ("1" is 7.4 pt, "4" 10.3), so no number of spaces could line them up. Now each part
+/// has a column as wide as the widest of its kind in the library: the date and the day on
+/// the left, the time and the length on the right so "pm" and "min" stack. The stamp is in
+/// secondary ink so the title reads first. Only the list draws it this way; the folder keeps
+/// its name, and a name that isn't in the app's shape (renamed in Finder into something
+/// else) is drawn as it stands.
+private struct MeetingName: View {
+    let meeting: Meeting
+    let columns: NameColumns
+
+    var body: some View {
+        let base = MeetingNaming.name(for: meeting.date, duration: meeting.duration)
+        Group {
+            if meeting.name.hasPrefix(base) {
+                columned(rest: String(meeting.name.dropFirst(base.count)))
+            } else {
+                Text(meeting.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(DS.Color.ink)
+            }
+        }
+        .font(DS.Font.transcript)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(meeting.name)
+    }
+
+    private func columned(rest: String) -> some View {
+        let parts = NameColumns.parts(of: meeting)
+        let title = rest.hasPrefix(NameColumns.dash) ? String(rest.dropFirst(NameColumns.dash.count)) : nil
+        return HStack(spacing: 0) {
+            Group {
+                cell(parts.date, width: columns.date + columns.space, alignment: .leading)
+                cell(parts.weekday, width: columns.weekday + columns.space, alignment: .leading)
+                cell(parts.time, width: columns.time, alignment: .trailing)
+                dash
+                cell(parts.length, width: columns.length, alignment: .trailing)
+                if title != nil {
+                    dash
+                } else if !rest.isEmpty {
+                    // " 2", a second meeting filed under the same name, belongs to the stamp.
+                    Text(rest.trimmingCharacters(in: .whitespaces))
+                        .padding(.leading, columns.space)
+                }
+            }
+            .fixedSize()
+            .foregroundStyle(DS.Color.inkSecondary)
+            if let title {
+                Text(title)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(DS.Color.ink)
+            }
+        }
+    }
+
+    /// Padded rather than spaced: a space at either end of a Text is easy to lose.
+    private var dash: some View {
+        Text(NameColumns.dash.trimmingCharacters(in: .whitespaces))
+            .padding(.horizontal, columns.space)
+    }
+
+    private func cell(_ text: String, width: CGFloat, alignment: Alignment) -> some View {
+        Text(text).fixedSize().frame(width: width, alignment: alignment)
+    }
+}
+
+/// How wide each column of a meeting's name is: the widest of each in the library, measured
+/// in the list's own face. Both caches only grow, and stay small: a few hundred distinct
+/// dates, times and lengths at most.
+struct NameColumns: Equatable {
+    var date: CGFloat = 0
+    var weekday: CGFloat = 0
+    var time: CGFloat = 0
+    var length: CGFloat = 0
+    /// One space: after the date and the day, and either side of each dash.
+    var space: CGFloat = 0
+
+    /// What `MeetingNaming` puts between the parts.
+    static let dash = " - "
+
+    typealias Parts = (date: String, weekday: String, time: String, length: String)
+
+    @MainActor static func widest(in meetings: [Meeting]) -> NameColumns {
+        var columns = NameColumns(space: width(" "))
+        for meeting in meetings {
+            let p = parts(of: meeting)
+            columns.date = max(columns.date, width(p.date))
+            columns.weekday = max(columns.weekday, width(p.weekday))
+            columns.time = max(columns.time, width(p.time))
+            columns.length = max(columns.length, width(p.length))
+        }
+        return columns
+    }
+
+    /// The parts, formatted once per date and length rather than on every redraw.
+    @MainActor static func parts(of meeting: Meeting) -> Parts {
+        let key = Key(date: meeting.date, duration: meeting.duration)
+        if let known = split[key] { return known }
+        let made = MeetingNaming.parts(for: meeting.date, duration: meeting.duration)
+        split[key] = made
+        return made
+    }
+
+    private struct Key: Hashable { let date: Date; let duration: Double }
+
+    @MainActor private static var split: [Key: Parts] = [:]
+    @MainActor private static var measured: [String: CGFloat] = [:]
+    @MainActor private static let font = NSFont(name: DS.Font.pixel, size: DS.Font.transcriptSize)
+        ?? .systemFont(ofSize: DS.Font.transcriptSize)
+
+    @MainActor private static func width(_ text: String) -> CGFloat {
+        if let known = measured[text] { return known }
+        let made = ceil((text as NSString).size(withAttributes: [.font: font]).width)
+        measured[text] = made
+        return made
     }
 }
 

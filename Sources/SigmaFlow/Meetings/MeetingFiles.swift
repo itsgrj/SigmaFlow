@@ -124,6 +124,13 @@ enum MeetingNaming {
         "\(stem(for: date)) - \(minutes(duration)) min"
     }
 
+    /// The four parts of a finished meeting's name, `[ 13 Oct ]`, `Tue`, `2.30 pm` and
+    /// `48 min`, which the list draws in columns. Joined, they are `name(for:duration:)`.
+    static func parts(for date: Date, duration: Double) -> (date: String, weekday: String, time: String, length: String) {
+        ("[ \(dayFormatter.string(from: date)) ]", weekdayFormatter.string(from: date),
+         clockFormatter.string(from: date), "\(minutes(duration)) min")
+    }
+
     /// A renamed meeting keeps the full name and adds the title after it (Gokul, 3B).
     static func name(for date: Date, duration: Double, title: String?) -> String {
         let base = name(for: date, duration: duration)

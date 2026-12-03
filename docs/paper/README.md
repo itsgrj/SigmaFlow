@@ -130,3 +130,12 @@ Square since 28 Nov 2026.
   kind (meeting, several meetings, conversation, photo just opened, dictations, all learned,
   each fix as “heard” → “written” fading out past the box), and Meetings / Transcript /
   Delete question uses the meeting one.
+- 3 Dec 2026: the meetings list draws each name in columns (Explorations, "Meetings list: names
+  in columns, B shipped"). The date, day, time and length each sit in a column as wide as the
+  widest of its kind in the made-up library (date 79, day 36, time 64, length 51 on the
+  Meetings screens; 78, 34, 61, 52 on Conversations), times and lengths on the right, the stamp
+  in ink-secondary and the title in ink. Every "Name" row was rebuilt as a Name frame holding a
+  Stamp frame and a Title: Meetings / List / Default, Drop veil, Search, Recording and
+  Transcribing, Conversations / List / Default, and the flows Record a call, Transcribe a dropped
+  recording, Live notes in a room and Find a moment. Transcript headers and the delete
+  question keep the name as one line, as the app does.

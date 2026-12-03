@@ -341,6 +341,16 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
 - **Names**: `[ 13 Oct ] Tue 2.30 pm - 48 min`, English, en_US_POSIX; a rename keeps that and
   adds ` - <title>` (`MeetingNaming`). Renaming moves the folder, both files, and the .md's
   heading and Audio line.
+- **The list draws a name in columns** (3 Dec 2026, Paper Explorations "Meetings list: names
+  in columns", B; `MeetingName` and `NameColumns` in MeetingsPage.swift). As one line, the
+  dashes and titles wandered row to row, and Geist Pixel's digits differ in width ("1" 7.4 pt,
+  "4" 10.3), so spaces can't align them. Date and day sit left, time and length right, each
+  column as wide as the widest of its kind in the **whole library** (measured with AppKit in
+  `DS.Font.pixel` at `transcriptSize`), never only the rows on screen, so a search moves
+  nothing. The stamp is in secondary ink, the title in ink and the only part that truncates.
+  Display only: the folder keeps its name, and a name not in the app's shape is drawn as it
+  stands. Meetings and Conversations both; the transcript header and the delete question
+  still show the plain name.
 - **Transcription is whole-file, then joined.** Parakeet V3 hears the entire recording once
   (disk-backed for long files) and returns word timings; FluidAudio's **offline** diarizer
   reads the whole file separately; each word goes to the voice talking at its midpoint. The

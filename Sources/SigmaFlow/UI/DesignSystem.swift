@@ -555,7 +555,10 @@ enum DS {
     ///
     /// Pixel has a single weight, so emphasis reads through ink, never through weight.
     enum Font {
-        private static let pixel = "GeistPixel-Square"
+        /// Read by AppKit too, where text is measured before it is drawn (the meetings
+        /// list's name columns).
+        static let pixel = "GeistPixel-Square"
+        static let transcriptSize: CGFloat = 15
         private static let monoFace = "GeistMono-Regular"
 
         /// The toolbar title.
@@ -572,7 +575,7 @@ enum DS {
         /// File names, counts, timers.
         static let data = pixelFont(13).monospacedDigit()
         /// The words in the HUD and in a transcript row.
-        static let transcript = pixelFont(15)
+        static let transcript = pixelFont(transcriptSize)
         /// Commands and paths.
         static let mono = SwiftUI.Font.custom(monoFace, size: 12)
         /// The name on a style tile.
