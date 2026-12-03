@@ -188,6 +188,8 @@ enum DS {
         static let editorFieldWidth: CGFloat = 300
         /// The Dictionary's LEARNED column, left of Edit, wide enough for the tag.
         static let tagColumnWidth: CGFloat = 96
+        /// The meetings list's call lane at its widest: past this an app's name is cut.
+        static let callPillMaxWidth: CGFloat = 160
         /// The narrowest the rename field gets before the page would have to grow.
         static let renameFieldMinWidth: CGFloat = 160
         /// The rename field's width that still leaves room for Press Return to save.
@@ -559,6 +561,7 @@ enum DS {
         /// list's name columns).
         static let pixel = "GeistPixel-Square"
         static let transcriptSize: CGFloat = 15
+        static let captionSize: CGFloat = 13
         private static let monoFace = "GeistMono-Regular"
 
         /// The toolbar title.
@@ -571,7 +574,7 @@ enum DS {
         /// Rows, controls, buttons.
         static let body = pixelFont(14)
         /// One line under a row, in secondary ink.
-        static let caption = pixelFont(13)
+        static let caption = pixelFont(captionSize)
         /// File names, counts, timers.
         static let data = pixelFont(13).monospacedDigit()
         /// The words in the HUD and in a transcript row.

@@ -702,9 +702,6 @@ private struct MeetingRow: View {
                 } else {
                     HStack(spacing: DS.Space.snug) {
                         MeetingName(meeting: meeting, columns: columns)
-                        if let app = meeting.app {
-                            CallSource(app: app)
-                        }
                         AppButton(title: "", icon: "edit") { isEditing = true }
                             .opacity(isHovering && !isTranscribing && pick == nil ? 1 : 0)
                             .disabled(isTranscribing || pick != nil)
@@ -722,6 +719,17 @@ private struct MeetingRow: View {
             // they made the row wider than the window, and the page with it (16 Oct 2026).
             if !photos.isEmpty, !isEditing {
                 PhotoStacks(photos: photos, seed: seed)
+            }
+            // Where the call was, in a lane of its own before the button (3 Dec 2026, Paper
+            // Explorations "Meetings list: where the call app goes", Mobbin 7): the lane is
+            // there on every row while any meeting was a call, so the pills start in one place
+            // and a long title gives way before them. It steps aside while the name is typed,
+            // like the photos.
+            if columns.source > 0, !isEditing {
+                Group {
+                    if let app = meeting.app { CallPill(app: app) }
+                }
+                .frame(width: columns.source, alignment: .leading)
             }
             // While ticking, nothing on the row but its name, its photos and its box.
             if pick == nil || isTranscribing {
@@ -848,6 +856,10 @@ struct NameColumns: Equatable {
     var length: CGFloat = 0
     /// One space: after the date and the day, and either side of each dash.
     var space: CGFloat = 0
+    /// The call lane before the row's button: the widest `CallPill` in the library, never
+    /// past `DS.Material.callPillMaxWidth`. Zero when no meeting was a call, and then the
+    /// row has no lane at all.
+    var source: CGFloat = 0
 
     /// What `MeetingNaming` puts between the parts.
     static let dash = " - "
@@ -856,12 +868,18 @@ struct NameColumns: Equatable {
 
     @MainActor static func widest(in meetings: [Meeting]) -> NameColumns {
         var columns = NameColumns(space: width(" "))
+        var widestApp: CGFloat = 0
         for meeting in meetings {
             let p = parts(of: meeting)
             columns.date = max(columns.date, width(p.date))
             columns.weekday = max(columns.weekday, width(p.weekday))
             columns.time = max(columns.time, width(p.time))
             columns.length = max(columns.length, width(p.length))
+            if let app = meeting.app { widestApp = max(widestApp, width(app, caption: true)) }
+        }
+        if widestApp > 0 {
+            columns.source = min(DS.Material.callPillMaxWidth,
+                                 widestApp + 2 * (DS.Space.fieldLabelGap + DS.Border.hairline))
         }
         return columns
     }
@@ -879,13 +897,17 @@ struct NameColumns: Equatable {
 
     @MainActor private static var split: [Key: Parts] = [:]
     @MainActor private static var measured: [String: CGFloat] = [:]
+    @MainActor private static var measuredCaption: [String: CGFloat] = [:]
     @MainActor private static let font = NSFont(name: DS.Font.pixel, size: DS.Font.transcriptSize)
         ?? .systemFont(ofSize: DS.Font.transcriptSize)
+    @MainActor private static let captionFont = NSFont(name: DS.Font.pixel, size: DS.Font.captionSize)
+        ?? .systemFont(ofSize: DS.Font.captionSize)
 
-    @MainActor private static func width(_ text: String) -> CGFloat {
-        if let known = measured[text] { return known }
-        let made = ceil((text as NSString).size(withAttributes: [.font: font]).width)
-        measured[text] = made
+    @MainActor private static func width(_ text: String, caption: Bool = false) -> CGFloat {
+        if let known = caption ? measuredCaption[text] : measured[text] { return known }
+        let face = caption ? captionFont : font
+        let made = ceil((text as NSString).size(withAttributes: [.font: face]).width)
+        if caption { measuredCaption[text] = made } else { measured[text] = made }
         return made
     }
 }
@@ -968,20 +990,24 @@ private struct RenameLayout: Layout {
     }
 }
 
-/// What tells a call from a meeting in the room on the list (Gokul, 4 Nov 2026): a phone and
-/// where the call was, "Zoho Cliq", "Zoom", faint beside the name. The name gives way first.
-private struct CallSource: View {
+/// What tells a call from a meeting in the room on the list (Gokul, 4 Nov 2026): where the
+/// call was, "Zoho Cliq", "Zoom", as a pill in the call lane (3 Dec 2026). Since 3 Dec it is
+/// a pill, not a phone and a name beside the title: that started somewhere new on every row.
+/// It does nothing when clicked. A name too long for `DS.Material.callPillMaxWidth` is cut.
+private struct CallPill: View {
     let app: String
 
     var body: some View {
-        HStack(spacing: DS.Space.tight) {
-            CarbonIcon(name: "phone", size: DS.Control.iconSizeSmall)
-            Text(app)
-                .font(DS.Font.caption)
-                .lineLimit(1)
-        }
-        .foregroundStyle(DS.Color.inkSecondary)
-        .fixedSize()
+        Text(app)
+            .font(DS.Font.caption)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .foregroundStyle(DS.Color.inkSecondary)
+            .padding(.horizontal, DS.Space.fieldLabelGap)
+            .padding(.vertical, DS.Space.hair)
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.chip)
+                .strokeBorder(DS.Color.borderStrong, lineWidth: DS.Border.hairline))
+            .help(app)
     }
 }
 

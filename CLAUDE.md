@@ -489,8 +489,14 @@ picks A A A B):
 - **A call recording says where the call was** (4 Nov 2026, Gokul: a Cliq call and a
   meeting looked the same). The .md's `From:` line is the call app, or for a browser call
   the site (`CallSite`: "Zoho Cliq", "Google Meet"), and it is set for a recording started
-  by hand during a call too; a meeting with no call has none. The list shows it after the
-  name, a Carbon phone and the name in secondary ink (`CallSource`, MeetingsPage.swift).
+  by hand during a call too; a meeting with no call has none. The list shows it as a pill
+  (`CallPill`, MeetingsPage.swift, 3 Dec 2026; Paper Explorations "Meetings list: where the
+  call app goes", Mobbin 7) in a lane of its own at the end of the title's room, before Open
+  transcript: as wide as the widest app name in the library (`NameColumns.source`, capped
+  at `DS.Material.callPillMaxWidth`), empty on rooms, gone while the name is typed. Until
+  then it was a phone and the name right after the title, which started somewhere new on
+  every row. Not near the button as plain text: that read as a second button. The pill
+  does nothing when clicked.
   The site comes from asking the browser for its tabs' addresses at the start of the
   recording, through `osascript` as a child process (NSAppleScript off the main thread never
   got its reply; `NSAppleEventsUsageDescription`; one macOS question per browser),
