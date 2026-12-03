@@ -1391,6 +1391,6 @@ mode via `\.isSnapshotting`, and lists show `DS.Material.snapshotRows` rows.
 - `log` is shadowed in this shell. Use `/usr/bin/log show --predicate 'subsystem == "com.grj.sigmaflow"'`.
 - `tccutil reset Accessibility com.grj.sigmaflow` — **always with the bundle ID**; a bare
   reset wipes every app on the machine.
-- `CFBundleShortVersionString` is `1.3.6`, `CFBundleVersion` 17, since 2 Dec 2026 (1.0.0 was the
+- `CFBundleShortVersionString` is `1.3.7`, `CFBundleVersion` 18, since 3 Dec 2026 (1.0.0 was the
   first public build, 1.0.1 on 28 Oct, 1.1.0 on 12 Nov, 1.2.0 on 13 Nov, 1.3.0 on 17 Nov, 1.3.1 on 19 Nov,
-  1.3.2 on 20 Nov, 1.3.3 on 26 Nov, 1.3.4 on 30 Nov, 1.3.5 on 1 Dec); the sidebar foot reads it. Raise both for every release.
+  1.3.2 on 20 Nov, 1.3.3 on 26 Nov, 1.3.4 on 30 Nov, 1.3.5 on 1 Dec, 1.3.6 on 2 Dec); the sidebar foot reads it. Raise both for every release.
