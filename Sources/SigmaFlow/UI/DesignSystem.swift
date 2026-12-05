@@ -423,6 +423,15 @@ enum DS {
         static let fixPanelListHeight: CGFloat = 260
         static let fixPlay: CGFloat = 22
         static let askFirstWidth: CGFloat = 380
+        /// Your changes (5 Dec 2026, Paper Explorations, 5.1 to 5.4): the As heard card under a
+        /// changed line's pencil; a changed line's mark on the player's track, and the same
+        /// mark with the pointer on it; how near the pointer must be to a mark to take it;
+        /// and the line shown under a mark.
+        static let heardCardWidth: CGFloat = 560
+        static let changeMark = CGSize(width: 2, height: 10)
+        static let changeMarkHovered = CGSize(width: 3, height: 14)
+        static let changeMarkReach: CGFloat = 6
+        static let changeCardWidth: CGFloat = 360
         /// A meeting's summary (3 Dec 2026): the widest its words run, and the air between
         /// the lines of its opening sentence.
         static let summaryMeasure: CGFloat = 620

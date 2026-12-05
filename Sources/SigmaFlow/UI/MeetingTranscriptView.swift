@@ -20,8 +20,8 @@ import SwiftUI
 /// place of Time and Transcription, which leaves Copy and Download room.
 ///
 /// Deleting (docs/mockups/delete-recordings.html round 2): the whole meeting from faint text
-/// after its last line, a photo or a screenshot from a faint bin on its larger view. Nothing
-/// near the title or Play.
+/// in the card's fixed foot (3 Dec 2026; it was after the last line), a photo or a
+/// screenshot from a faint bin on its larger view. Nothing near the title or Play.
 struct MeetingTranscriptView: View {
     let meeting: Meeting
     /// Meetings', or Conversations': where renames and Transcribe again happen.
@@ -57,6 +57,12 @@ struct MeetingTranscriptView: View {
     @State private var fix: (row: Int, fix: WordFix, lines: [MeetingLine])?
     /// Transcribe again asked for: it replaces every change, so it asks first (2C).
     @State private var redoLanguage: MeetingLanguage?
+    /// Your changes (5 Dec 2026, Paper Explorations 5.1 to 5.4): the changed line whose As
+    /// heard card is open, whether the pointer is on its pencil or on the card (it closes a
+    /// moment after leaving both), and the line just changed, with Undo beside its pencil.
+    @State private var heardRow: Int?
+    @State private var heardPointer: Set<HeardPointer> = []
+    @State private var justChanged: (row: Int, before: MeetingLine)?
     @State private var summaries = MeetingSummaries.shared
     @State private var tab: SummaryTabs.Tab = .transcript
     @Environment(\.isSnapshotting) private var isSnapshotting
@@ -115,7 +121,8 @@ struct MeetingTranscriptView: View {
             header
                 .padding(.bottom, DS.Space.wide)
             Card {
-                bar
+                // Over the lines: a mark's line shows under the track (5.4).
+                bar.zIndex(1)
                 if let video = meeting.videoURL {
                     HStack(alignment: .top, spacing: 0) {
                         MeetingVideoColumn(meeting: meeting, video: video)
@@ -129,6 +136,9 @@ struct MeetingTranscriptView: View {
                 } else {
                     transcript
                 }
+                // The card's fixed foot, never scrolled with the lines (Gokul, 3 Dec 2026: it
+                // showed only once the last line was reached), across the video column too.
+                if !showsSummary, redoProgress == nil { footer }
             }
             Spacer(minLength: 0)
         }
@@ -152,6 +162,17 @@ struct MeetingTranscriptView: View {
                         }
                         .offset(x: button.maxX - DS.Material.askQuestionsWidth, y: button.maxY + DS.Space.tight)
                     }
+                }
+            }
+        }
+        // A changed line's As heard card, under its pencil, right edges together (5.2).
+        .overlayPreferenceValue(HeardAnchor.self) { anchor in
+            if let heardRow, let anchor, meeting.lines.indices.contains(heardRow), let heard = meeting.lines[heardRow].heard {
+                GeometryReader { proxy in
+                    let pencil = proxy[anchor]
+                    HeardCard(line: meeting.lines[heardRow], heard: heard) { putBack(heardRow) }
+                        .onHover { pointHeard(.card, $0) }
+                        .offset(x: pencil.maxX - DS.Material.heardCardWidth, y: pencil.maxY + DS.Space.snug)
                 }
             }
         }
@@ -273,7 +294,7 @@ struct MeetingTranscriptView: View {
                 if hasSummary { SummaryTabs(selection: $tab).padding(.trailing, DS.Space.wide) }
                 // The player, where Time and Transcription were (pick A, 3 Dec 2026). It stays
                 // on the Summary tab: a point's time plays here.
-                PlayerControls(url: meeting.playbackURL, duration: meeting.duration)
+                PlayerControls(url: meeting.playbackURL, duration: meeting.duration, changes: changeMarks)
                     .padding(.trailing, DS.Space.wide)
             }
             if showsSummary {
@@ -382,7 +403,6 @@ struct MeetingTranscriptView: View {
             .padding(.vertical, DS.Space.rowPadY)
         } else if shownLines.isEmpty {
             EmptyCardBody("No words in this recording", detail: "SigmaFlow didn\u{2019}t hear anyone speak.")
-            FaintDelete(title: "Delete \(library.noun)", leading: { PathBar(folder: meeting.folder) }, action: onDelete)
         } else if isSnapshotting {
             lines(Array(shownLines.prefix(DS.Material.snapshotRows * 2)))
         } else {
@@ -419,7 +439,7 @@ struct MeetingTranscriptView: View {
                     isFocused: index == focusRow,
                     isPlaying: index == playingRow,
                     removed: removedPicture?.path,
-                    canPlay: meeting.playbackURL != nil && !isCovered && !isAsking && redoLanguage == nil,
+                    canPlay: meeting.playbackURL != nil && !isCovered && !isAsking && redoLanguage == nil && heardRow == nil,
                     onPlay: {
                         if let played = meeting.playbackURL { player.play(played, from: line.start) }
                     },
@@ -439,6 +459,12 @@ struct MeetingTranscriptView: View {
                     onSave: { save(index) },
                     onCancel: { editingRow = nil },
                     onSplit: { first, second in split(index, first: first, second: second) },
+                    showsHeard: index == heardRow,
+                    onPencilHover: { inside in
+                        if inside { heardRow = index }
+                        pointHeard(.pencil, inside)
+                    },
+                    undoChange: justChanged?.row == index ? { undoChange() } : nil,
                     speakers: meeting.speakerLabels,
                     onSpeaker: { moveSpeaker(index, to: $0) },
                     fix: fix?.row == index ? fix.map { ($0.fix, $0.lines) } : nil,
@@ -454,10 +480,13 @@ struct MeetingTranscriptView: View {
                     .id(index)
                 if index < lines.count - 1 { CardDivider() }
             }
-            // The only way to delete the whole meeting: past its last line. Its folder sits at
-            // the left, as every list's does, down to this recording's own.
-            FaintDelete(title: "Delete \(library.noun)", leading: { PathBar(folder: meeting.folder) }, action: onDelete)
         }
+    }
+
+    /// The only way to delete the whole meeting, at the card's foot. Its folder sits at the
+    /// left, as every list's does, down to this recording's own.
+    private var footer: some View {
+        FaintDelete(title: "Delete \(library.noun)", leading: { PathBar(folder: meeting.folder) }, action: onDelete)
     }
 
     // MARK: Changing it
@@ -479,6 +508,7 @@ struct MeetingTranscriptView: View {
         var lines = meeting.lines
         lines[index] = line
         library.change(meeting, rows: [index: line])
+        offerUndo(index, before: old)
         guard let change = TranscriptFixes.change(from: old.text, to: typed) else { return }
         let places = TranscriptFixes.places(of: change.old, in: lines)
         if !places.isEmpty {
@@ -492,6 +522,7 @@ struct MeetingTranscriptView: View {
         guard editingRow == index else { return }
         editingRow = nil
         fix = nil
+        justChanged = nil
         library.split(meeting, row: index, first: first, second: second)
     }
 
@@ -502,6 +533,53 @@ struct MeetingTranscriptView: View {
         line.speaker = speaker
         let isNew = !meeting.speakerLabels.contains(speaker)
         library.change(meeting, rows: [index: line], speakers: isNew ? meeting.speakerCount + 1 : nil)
+        offerUndo(index, before: meeting.lines[index])
+    }
+
+    // MARK: Your changes (5 Dec 2026, Paper Explorations 5.1 to 5.4)
+
+    enum HeardPointer { case pencil, card }
+
+    /// Every changed line, as a mark on the player's track.
+    private var changeMarks: [PlayerControls.ChangeMark] {
+        meeting.lines.filter { $0.heard != nil }.map { .init(time: $0.start, speaker: $0.speaker, text: $0.text) }
+    }
+
+    /// The pointer onto or off the pencil or the card: the card closes only once it has been
+    /// off both for `peekLinger`, so it can cross the gap between them.
+    private func pointHeard(_ place: HeardPointer, _ inside: Bool) {
+        if inside { heardPointer.insert(place) } else { heardPointer.remove(place) }
+        guard !inside else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(DS.Motion.peekLinger))
+            if heardPointer.isEmpty { heardRow = nil }
+        }
+    }
+
+    /// The line as the engine heard it, words and speaker (5.2).
+    private func putBack(_ index: Int) {
+        guard meeting.lines.indices.contains(index) else { return }
+        heardRow = nil
+        heardPointer = []
+        if justChanged?.row == index { justChanged = nil }
+        library.change(meeting, rows: [index: meeting.lines[index].putBack])
+    }
+
+    /// Undo beside the pencil for `undoHold` after a line is changed (5.3).
+    private func offerUndo(_ index: Int, before: MeetingLine) {
+        justChanged = (index, before)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(DS.Motion.undoHold))
+            if justChanged?.row == index, justChanged?.before == before { justChanged = nil }
+        }
+    }
+
+    /// The line as it was before the last change; what was heard stays kept, so a line changed
+    /// twice keeps its pencil.
+    private func undoChange() {
+        guard let justChanged, meeting.lines.indices.contains(justChanged.row) else { return }
+        self.justChanged = nil
+        library.change(meeting, rows: [justChanged.row: justChanged.before])
     }
 }
 
@@ -530,6 +608,11 @@ private struct TranscriptRow: View {
     var onSave: () -> Void = {}
     var onCancel: () -> Void = {}
     var onSplit: (_ first: String, _ second: String) -> Void = { _, _ in }
+    /// This changed line's As heard card is open (5.2): its pencil reports where it is.
+    var showsHeard = false
+    var onPencilHover: (Bool) -> Void = { _ in }
+    /// Set for `undoHold` after the line is changed (5.3).
+    var undoChange: (() -> Void)? = nil
     var speakers: [String] = []
     var onSpeaker: (String) -> Void = { _ in }
     /// A word fixed here whose other places are offered.
@@ -568,6 +651,7 @@ private struct TranscriptRow: View {
             .frame(width: DS.Material.transcriptTimeColumn, alignment: .leading)
             words
             Spacer(minLength: 0)
+            changed
         }
         .padding(.horizontal, DS.Space.rowPadX)
         .padding(.vertical, DS.Space.rowPadY)
@@ -576,7 +660,7 @@ private struct TranscriptRow: View {
             // Not on a row whose Undo is showing: clicking Undo shouldn't also play. Not in a
             // snapshot run: the renderer paints AppKit views as its stand-in. Not while the
             // line is open: a click there places the cursor. A double click opens it (2A).
-            if canPlay, !isSnapshotting, !hasUndo, !isEditing {
+            if canPlay, !isSnapshotting, !hasUndo, undoChange == nil, !isEditing {
                 ClickArea(showsHand: true, onDoubleClick: doubleClick, onClick: onPlay)
             }
         }
@@ -603,6 +687,30 @@ private struct TranscriptRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        }
+    }
+
+    /// A line changed by hand carries a pencil at its right end, where the line's edits are,
+    /// not beside the speaker, which would read as the name changed (Gokul, 3 Dec 2026). The
+    /// pointer on it opens what was heard (5.2); just after the change, Undo sits beside it.
+    @ViewBuilder
+    private var changed: some View {
+        if line.heard != nil || undoChange != nil {
+            HStack(spacing: DS.Space.snug) {
+                if let undoChange {
+                    AppButton(title: "Undo", kind: .secondary, compact: true, action: undoChange)
+                        .fixedSize()
+                }
+                if line.heard != nil, !isEditing {
+                    CarbonIcon(name: "edit", size: DS.Control.iconSizeTiny)
+                        .foregroundStyle(showsHeard ? DS.Color.ink : DS.Color.inkSecondary)
+                        .padding(DS.Space.tight)
+                        .contentShape(Rectangle())
+                        .onHover(perform: onPencilHover)
+                        .anchorPreference(key: HeardAnchor.self, value: .bounds) { showsHeard ? $0 : nil }
+                }
+            }
+            .padding(.leading, DS.Space.base)
         }
     }
 
@@ -869,5 +977,80 @@ private struct IconPairButton: View {
         .help(help)
         .onHover { isHovering = $0 }
         .handCursor()
+    }
+}
+
+
+// MARK: - Your changes
+
+/// Where an open As heard card's pencil is, for the card drawn over the whole transcript.
+struct HeardAnchor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// What a changed line was heard as, under its pencil (5.2, 5 Dec 2026): the words that
+/// differ from the line as it stands underlined, the speaker when the line was moved, and
+/// Put back.
+private struct HeardCard: View {
+    let line: MeetingLine
+    let heard: MeetingLine.Heard
+    let onPutBack: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: DS.Space.wide) {
+            VStack(alignment: .leading, spacing: DS.Space.tight) {
+                Eyebrow("As heard", color: DS.Color.dim)
+                if heard.speaker != line.speaker, let speaker = heard.speaker {
+                    Eyebrow(speaker, color: DS.Color.inkSecondary)
+                }
+                Text(Self.marked(heard.text, against: line.text))
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            AppButton(title: "Put back", kind: .secondary, icon: "reset", compact: true, action: onPutBack)
+                .fixedSize()
+        }
+        .padding(DS.Space.roomy)
+        .frame(width: DS.Material.heardCardWidth, alignment: .leading)
+        .background(DS.Color.questionFill, in: RoundedRectangle(cornerRadius: DS.Radius.control))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Color.borderStrong, lineWidth: DS.Border.hairline))
+        .shadow(color: DS.Shadow.hud.color, radius: DS.Shadow.hud.radius, x: DS.Shadow.hud.x, y: DS.Shadow.hud.y)
+    }
+
+    /// `heard` with each word the line no longer has underlined and in full ink: the words
+    /// the two share in order (their longest common run) stay plain.
+    static func marked(_ heard: String, against now: String) -> AttributedString {
+        let old = heard.split(separator: " ").map(String.init)
+        let new = now.split(separator: " ").map(String.init)
+        let key: (String) -> String = { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        // Longest common subsequence, by words.
+        var table = Array(repeating: Array(repeating: 0, count: new.count + 1), count: old.count + 1)
+        for i in stride(from: old.count - 1, through: 0, by: -1) {
+            for j in stride(from: new.count - 1, through: 0, by: -1) {
+                table[i][j] = key(old[i]) == key(new[j]) ? table[i + 1][j + 1] + 1 : max(table[i + 1][j], table[i][j + 1])
+            }
+        }
+        var kept = Set<Int>()
+        var i = 0, j = 0
+        while i < old.count, j < new.count {
+            if key(old[i]) == key(new[j]) { kept.insert(i); i += 1; j += 1 }
+            else if table[i + 1][j] >= table[i][j + 1] { i += 1 } else { j += 1 }
+        }
+        var out = AttributedString()
+        for (index, word) in old.enumerated() {
+            if index > 0 { out.append(AttributedString(" ")) }
+            var piece = AttributedString(word)
+            if !kept.contains(index) {
+                piece.underlineStyle = Text.LineStyle(pattern: .solid)
+                piece.foregroundColor = DS.Color.ink
+            }
+            out.append(piece)
+        }
+        return out
     }
 }

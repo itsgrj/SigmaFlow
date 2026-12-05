@@ -30,8 +30,38 @@ struct MeetingLine: Hashable, Sendable {
     /// What is in each picture, by its path: the image text in the .md
     /// (`![a whiteboard with …](<Photos/…>)`), written by search's picture reader, or by hand.
     var descriptions: [String: String] = [:]
+    /// What the engine heard, when the line has been changed by hand since (Gokul, 5 Dec
+    /// 2026; Paper Explorations, "Meeting transcript", 5 Your changes). Kept in the .md as a
+    /// note at the end of the row, hidden in any Markdown app, so the folder stays the whole
+    /// record and Put back needs nothing else.
+    var heard: Heard? = nil
+
+    struct Heard: Hashable, Sendable {
+        var speaker: String?
+        var text: String
+    }
 
     var isScreenshot: Bool { !screens.isEmpty && text.isEmpty }
+
+    /// This line as it is written over `old`, the row it replaces: the first change keeps what
+    /// was heard, and a line brought back to exactly that is no longer a change.
+    func replacing(_ old: MeetingLine) -> MeetingLine {
+        var line = self
+        let original = old.heard ?? Heard(speaker: old.speaker, text: old.text)
+        line.heard = text == original.text && speaker == original.speaker ? nil : original
+        return line
+    }
+
+    /// The line as it was heard, its mark gone.
+    var putBack: MeetingLine {
+        var line = self
+        if let heard {
+            line.text = heard.text
+            line.speaker = heard.speaker
+        }
+        line.heard = nil
+        return line
+    }
 }
 
 struct Meeting: Identifiable, Hashable, Sendable {
@@ -274,7 +304,19 @@ enum MeetingMarkdown {
         let words = line.isScreenshot
             ? line.screens.map { image($0, line.descriptions[$0]) }.joined(separator: " ")
             : who + escaped(line.text)
-        return "| [\(MeetingNaming.clock(line.start))]\(photos) | \(words) |"
+        return "| [\(MeetingNaming.clock(line.start))]\(photos) | \(words)\(heardNote(line.heard)) |"
+    }
+
+    /// `<!-- heard: **Speaker 3:** … -->`, what a changed line was before (5 Dec 2026).
+    static let heardOpen = " <!-- heard: "
+    static let heardClose = " -->"
+
+    private static func heardNote(_ heard: MeetingLine.Heard?) -> String {
+        guard let heard else { return "" }
+        let who = heard.speaker.map { "**\($0):** " } ?? ""
+        // Nothing in it may end the note early.
+        let words = escaped(heard.text).replacingOccurrences(of: "-->", with: "->")
+        return heardOpen + who + words + heardClose
     }
 
     /// The transcript with some of its rows changed by hand (Gokul, 3 Dec 2026: a word, a line,
@@ -354,15 +396,19 @@ enum MeetingMarkdown {
         if cell.hasSuffix("|"), !cell.hasSuffix("\\|") { cell.removeLast() }
         cell = cell.trimmingCharacters(in: .whitespaces)
 
-        // `**Ravi:** ` or `**Speaker 2:** ` at the head of the cell is who said it.
-        var speaker: String?
-        if cell.hasPrefix("**"), let end = cell.range(of: ":** ") {
-            let label = String(cell[cell.index(cell.startIndex, offsetBy: 2)..<end.lowerBound])
-            if !label.isEmpty, !label.contains("**") {
-                speaker = label
-                cell = String(cell[end.upperBound...])
-            }
+        // What a line changed by hand was heard as, at the end of its cell.
+        var heard: MeetingLine.Heard?
+        let open = heardOpen.trimmingCharacters(in: .whitespaces)
+        if cell.hasSuffix(heardClose.trimmingCharacters(in: .whitespaces)), let note = cell.range(of: open, options: .backwards) {
+            let inside = cell[note.upperBound..<cell.index(cell.endIndex, offsetBy: -heardClose.trimmingCharacters(in: .whitespaces).count)]
+            let (who, words) = speakerAndWords(inside.trimmingCharacters(in: .whitespaces))
+            heard = MeetingLine.Heard(speaker: who, text: unescaped(words))
+            cell = String(cell[..<note.lowerBound]).trimmingCharacters(in: .whitespaces)
         }
+
+        // `**Ravi:** ` or `**Speaker 2:** ` at the head of the cell is who said it.
+        let (speaker, said) = speakerAndWords(cell)
+        cell = said
         // A screenshot row: only pictures where the words go.
         if speaker == nil, cell.hasPrefix("!["), !images(in: Substring(cell)).isEmpty {
             let screens = images(in: Substring(cell)).map { image in
@@ -371,7 +417,15 @@ enum MeetingMarkdown {
             }
             return MeetingLine(start: start, speaker: nil, text: "", photos: photos, screens: screens, descriptions: descriptions)
         }
-        return MeetingLine(start: start, speaker: speaker, text: unescaped(cell), photos: photos, descriptions: descriptions)
+        return MeetingLine(start: start, speaker: speaker, text: unescaped(cell), photos: photos, descriptions: descriptions, heard: heard)
+    }
+
+    /// `**Ravi:** ` or `**Speaker 2:** ` at the head of a cell, and the words after it.
+    private static func speakerAndWords(_ cell: String) -> (String?, String) {
+        guard cell.hasPrefix("**"), let end = cell.range(of: ":** ") else { return (nil, cell) }
+        let label = String(cell[cell.index(cell.startIndex, offsetBy: 2)..<end.lowerBound])
+        guard !label.isEmpty, !label.contains("**") else { return (nil, cell) }
+        return (label, String(cell[end.upperBound...]))
     }
 
     // MARK: Pictures

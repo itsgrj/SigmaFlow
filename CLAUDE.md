@@ -375,6 +375,16 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   every other byte left alone; search re-reads, a speaker move relearns voices. **The Dictionary
   never runs on meetings** (Gokul: "click" and "Cliq" both come up in one call), so nothing here
   changes a word by itself. Transcribe again now asks first (`AskFirstQuestion`): it replaces them.
+  **Your changes** (5 Dec 2026, Paper Explorations, same page, 5.1 to 5.4; Gokul picked 5.4): a
+  changed row keeps what was heard as a hidden note at the end of its cell,
+  `<!-- heard: **Speaker 3:** … -->` (`MeetingLine.heard`, `MeetingMarkdown.heardOpen`), set on
+  the first change and dropped when the line is brought back to it (`MeetingLine.replacing`, in
+  `MeetingLibrary.change`, so every edit path gets it); a speaker rename renames inside notes too,
+  and split halves carry none. The line shows a pencil at its right end (never beside the name:
+  it read as the name edited); the pointer on it opens As heard under it, the differing words
+  underlined, with Put back; Undo sits beside it for `undoHold` after a change; the player's
+  track carries a mark at every changed line, which shows the line and plays from it. The MCP
+  helper drops the note.
   **A line can be split in two** (3 Dec 2026, Gokul, from the archived 3B; Paper Explorations,
   "3 Split a line", two states): in the open line, a cursor put between two words by a click or
   an arrow key (not by typing) gets Split here over it (`CaretTracker` asks the field editor,

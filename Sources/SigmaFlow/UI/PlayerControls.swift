@@ -12,13 +12,25 @@ import SwiftUI
 ///
 /// A meeting without video carries it as its transcript bar (pick A); a filmed one on its
 /// picture. Play left the header that day: it sat away from what it played.
+///
+/// On the transcript bar the track also carries a mark at each line changed by hand (5.4
+/// Your changes, 5 Dec 2026): with the pointer on one, that line shows under it, and a click
+/// plays from there, which brings the line into view.
 struct PlayerControls: View {
+    /// A line changed by hand, as its mark on the track shows it.
+    struct ChangeMark: Hashable {
+        let time: Double
+        let speaker: String?
+        let text: String
+    }
+
     /// What Play plays; nil when the recording can't be played.
     let url: URL?
     let duration: TimeInterval
     /// On a video: picture in picture and full screen, and a shadow under the glyphs so a
     /// bright picture doesn't swallow them.
     var onPicture = false
+    var changes: [ChangeMark] = []
 
     @State private var player = MeetingPlayer.shared
     /// The pointer's place along the track, 0 to 1.
@@ -79,7 +91,20 @@ struct PlayerControls: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(DS.Color.gaugeOff).frame(height: DS.Material.playerTrack)
                 Capsule().fill(DS.Color.ink).frame(width: width * fraction, height: DS.Material.playerTrack)
-                if let hover {
+                let near = hover.flatMap { change(near: $0, width: width) }
+                ForEach(changes, id: \.self) { change in
+                    let size = change == near ? DS.Material.changeMarkHovered : DS.Material.changeMark
+                    Capsule()
+                        .fill(DS.Color.ink)
+                        .frame(width: size.width, height: size.height)
+                        .offset(x: width * place(change) - size.width / 2)
+                }
+                if let near {
+                    ChangeCard(change: near)
+                        .alignmentGuide(.leading) { $0.width / 2 - width * place(near) }
+                        // Its top just under the track, over the lines below the bar.
+                        .alignmentGuide(VerticalAlignment.center) { $0[.top] - DS.Material.playerMarker.height / 2 - DS.Space.snug }
+                } else if let hover {
                     Rectangle()
                         .fill(DS.Color.inkSecondary)
                         .frame(width: DS.Material.playerMarker.width, height: DS.Material.playerMarker.height)
@@ -104,7 +129,10 @@ struct PlayerControls: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { dragged = min(1, max(0, $0.location.x / width)) }
                 .onEnded { _ in
-                    if let dragged, let url { player.play(url, from: dragged * duration) }
+                    // A press on a mark plays its line from its start.
+                    if let dragged, let url {
+                        player.play(url, from: change(near: dragged, width: width)?.time ?? dragged * duration)
+                    }
                     dragged = nil
                 })
             .handCursor()
@@ -112,9 +140,50 @@ struct PlayerControls: View {
         .frame(height: DS.Material.playerMarker.height)
     }
 
+    private func place(_ change: ChangeMark) -> Double {
+        duration > 0 ? min(1, max(0, change.time / duration)) : 0
+    }
+
+    /// The changed line whose mark is within reach of `fraction` along the track, nearest first.
+    private func change(near fraction: Double, width: CGFloat) -> ChangeMark? {
+        let reach = DS.Material.changeMarkReach / width
+        return changes
+            .filter { abs(place($0) - fraction) <= reach }
+            .min { abs(place($0) - fraction) < abs(place($1) - fraction) }
+    }
+
     private func toggle() {
         guard let url else { return }
         if isPlaying { player.pause() } else { player.play(url) }
+    }
+}
+
+/// A changed line under its mark on the track (5.4): its time, who said it and its words.
+private struct ChangeCard: View {
+    let change: PlayerControls.ChangeMark
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DS.Space.base) {
+            Text("[\(MeetingNaming.clock(change.time))]")
+                .font(DS.Font.mono)
+                .foregroundStyle(DS.Color.dim)
+            VStack(alignment: .leading, spacing: DS.Space.tight) {
+                if let speaker = change.speaker { Eyebrow(speaker, color: DS.Color.dim) }
+                Text(change.text)
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.ink)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, DS.Space.base)
+        .padding(.vertical, DS.Space.snug + DS.Space.hair)
+        .frame(width: DS.Material.changeCardWidth, alignment: .leading)
+        .background(DS.Color.questionFill, in: RoundedRectangle(cornerRadius: DS.Radius.control))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Color.borderStrong, lineWidth: DS.Border.hairline))
+        .shadow(color: DS.Shadow.hud.color, radius: DS.Shadow.hud.radius, x: DS.Shadow.hud.x, y: DS.Shadow.hud.y)
+        .allowsHitTesting(false)
     }
 }
 

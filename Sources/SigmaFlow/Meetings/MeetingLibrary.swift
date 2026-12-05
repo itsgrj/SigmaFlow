@@ -423,7 +423,11 @@ final class MeetingLibrary {
         guard name != old else { return }
         // The cell break before the name: "] | " in a plain row, ">) | " after a photo.
         let renamed = text.components(separatedBy: "\n").map { line in
-            line.hasPrefix("| [") ? line.replacingOccurrences(of: " | **\(old):** ", with: " | **\(name):** ") : line
+            // And in what a changed line was heard as, so Put back gives it the new name.
+            line.hasPrefix("| [")
+                ? line.replacingOccurrences(of: " | **\(old):** ", with: " | **\(name):** ")
+                    .replacingOccurrences(of: MeetingMarkdown.heardOpen + "**\(old):** ", with: MeetingMarkdown.heardOpen + "**\(name):** ")
+                : line
         }
         do {
             try renamed.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
@@ -440,9 +444,18 @@ final class MeetingLibrary {
     /// folder stays the record; search reads the changed lines again, and a speaker change
     /// relearns the named voices. `speakers` is the new Speakers count when a line went to a
     /// new speaker.
+    ///
+    /// Each row keeps what was heard the first time it changes, and loses it when it is
+    /// brought back to exactly that (`MeetingLine.replacing`): the transcript's pencils and the
+    /// marks on its track (5 Your changes, 5 Dec 2026).
     func change(_ meeting: Meeting, rows: [Int: MeetingLine], speakers: Int? = nil) {
         guard !rows.isEmpty, progress[meeting.id] == nil, let url = meeting.transcriptURL,
               let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let current = self.meeting(meeting.id)?.lines ?? meeting.lines
+        var rows = rows
+        for (index, line) in rows where current.indices.contains(index) {
+            rows[index] = line.replacing(current[index])
+        }
         var changed = MeetingMarkdown.changingRows(text, rows)
         if let speakers { changed = MeetingMarkdown.settingSpeakers(changed, to: speakers) }
         do {
@@ -498,6 +511,9 @@ final class MeetingLibrary {
         head.text = first
         tail.text = second
         tail.start = time
+        // Neither half is the line that was heard; Put back on one would bring the whole back.
+        head.heard = nil
+        tail.heard = nil
         head.photos = old.photos.filter { (MeetingNaming.photoTime(($0 as NSString).lastPathComponent) ?? old.start) < time }
         tail.photos = old.photos.filter { !head.photos.contains($0) }
         tail.screens = []

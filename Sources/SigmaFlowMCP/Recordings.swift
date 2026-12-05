@@ -153,6 +153,11 @@ enum Recordings {
             var cell = String(line[close.upperBound...]).trimmingCharacters(in: .whitespaces)
             if cell.hasSuffix("|"), !cell.hasSuffix("\\|") { cell.removeLast() }
             cell = cell.trimmingCharacters(in: .whitespaces)
+            // A line changed by hand ends with what was heard, `<!-- heard: … -->`, which the app
+            // keeps for Put back (MeetingMarkdown.heardOpen); only the line as it now stands counts.
+            if cell.hasSuffix("-->"), let note = cell.range(of: "<!-- heard: ", options: .backwards) {
+                cell = String(cell[..<note.lowerBound]).trimmingCharacters(in: .whitespaces)
+            }
             var speaker: String?
             if cell.hasPrefix("!["), !images(in: cell).isEmpty {
                 // A screenshot's own row.
