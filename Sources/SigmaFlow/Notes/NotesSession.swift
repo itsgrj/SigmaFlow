@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -70,6 +71,8 @@ final class NotesSession {
     private var generation = 0
     /// The newest numbered update shown: Tamil lines are decided out of order.
     private var shownRevision = 0
+    /// The last start couldn't open the microphone (for the browser's notes.start answer).
+    private(set) var micFailed = false
 
     private init() {}
 
@@ -81,6 +84,7 @@ final class NotesSession {
     /// lines, so the card on the desktop would be a second copy of them.
     func start(showPanel: Bool = true) {
         guard !isOpen else { return }
+        micFailed = false
         // One recording at a time: a meeting already has the microphone and the folder.
         guard !MeetingSession.shared.isRecording, !MeetingLibrary.shared.isFolderMissing else { return }
         guard Permissions.hasMicrophone else {
@@ -108,6 +112,10 @@ final class NotesSession {
             Log.meetings.error("notes: mic failed: \(error.localizedDescription, privacy: .public)")
             try? FileManager.default.removeItem(at: url)
             continuation.finish()
+            micFailed = true
+            (NSApp.delegate as? AppDelegate)?.controller.showOutsideNotice(
+                "The microphone didn\u{2019}t start, so notes didn\u{2019}t open. Press \u{2303}\u{2325}N again, or choose another microphone in Settings.",
+                title: "Mic didn\u{2019}t start")
             return
         }
 

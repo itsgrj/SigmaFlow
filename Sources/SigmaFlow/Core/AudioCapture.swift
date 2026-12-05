@@ -14,8 +14,14 @@ import Synchronization
 /// into a 100 s dictation and the whole of it reached the model as nothing. The engine is now
 /// reopened on that notice, on the chosen microphone again, and `secondsSinceAudio` lets the
 /// controller notice a stall the notice didn't announce.
+///
+/// **A microphone that won't start gets a new engine** (5 Dec 2026). The engine lives for the
+/// app's whole run, and when AirPods reconnected it kept the device it had built around them;
+/// every press after that failed in `engine.start()` with CoreAudio error 35, and the overlay
+/// showed "com.apple.coreaudio.avfaudio error 35" until SigmaFlow was restarted. A failed start
+/// now throws the engine away, builds a fresh one on the current devices and tries once more.
 final class AudioCapture: @unchecked Sendable {
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private nonisolated(unsafe) var converter: AVAudioConverter?
     private nonisolated(unsafe) var outputFormat: AVAudioFormat?
     private var isRunning = false
@@ -33,11 +39,50 @@ final class AudioCapture: @unchecked Sendable {
     /// Called on the audio thread with a 0…1 RMS level, for the HUD waveform.
     private nonisolated(unsafe) var onLevel: (@Sendable (Float) -> Void)?
 
+    /// The microphone wouldn't start, even on a fresh engine. Says so in words, for the overlay.
+    struct StartFailure: LocalizedError {
+        let underlying: any Error
+        var errorDescription: String? {
+            "The microphone didn\u{2019}t start. Hold the key again, or choose another microphone in Settings."
+        }
+    }
+
     init() {
+        observeConfiguration()
+    }
+
+    private func observeConfiguration() {
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
         ) { [weak self] _ in
             self?.reopen(reason: "the audio device changed")
+        }
+    }
+
+    /// Replaces the engine with a new one, built on the devices as they are now.
+    private func rebuildEngine() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        engine = AVAudioEngine()
+        observeConfiguration()
+    }
+
+    /// Opens the microphone; a failure gets one more try on a fresh engine.
+    private func openWithFreshEngineIfNeeded(outputFormat: AVAudioFormat) throws {
+        do {
+            try open(outputFormat: outputFormat)
+        } catch {
+            Log.audio.error("capture: start failed (\(error.localizedDescription, privacy: .public)), trying a fresh engine")
+            rebuildEngine()
+            do {
+                try open(outputFormat: outputFormat)
+                Log.audio.info("capture: started on a fresh engine")
+            } catch {
+                Log.audio.error("capture: fresh engine failed too (\(error.localizedDescription, privacy: .public))")
+                rebuildEngine()
+                throw StartFailure(underlying: error)
+            }
         }
     }
 
@@ -65,7 +110,7 @@ final class AudioCapture: @unchecked Sendable {
         self.inputDeviceUID = inputDeviceUID
         reopens = 0
 
-        try open(outputFormat: outputFormat)
+        try openWithFreshEngineIfNeeded(outputFormat: outputFormat)
         isRunning = true
     }
 
@@ -81,7 +126,7 @@ final class AudioCapture: @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         do {
-            try open(outputFormat: outputFormat)
+            try openWithFreshEngineIfNeeded(outputFormat: outputFormat)
             Log.audio.info("capture reopened: \(reason, privacy: .public)")
         } catch {
             Log.audio.error("capture: couldn't reopen (\(reason, privacy: .public)): \(error.localizedDescription)")
