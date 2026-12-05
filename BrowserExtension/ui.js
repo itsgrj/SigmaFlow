@@ -1,4 +1,4 @@
-// What the popup, the side panel and the recordings tab share: drawing, talking to the
+// What the side panel and the recordings tab share: drawing, talking to the
 // background (and through it to SigmaFlow), the call sites, and how times and dates read.
 
 function icon(name, extra = "") {
@@ -51,7 +51,6 @@ const DEFAULTS = {
   askCalls: true,
   // Hosts recorded at once, sound only, when a call starts there.
   always: [],
-  openPanel: true,
 };
 
 async function prefs() {

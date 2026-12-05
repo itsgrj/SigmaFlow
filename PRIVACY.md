@@ -58,6 +58,12 @@ Settings, Connections.
   With Claude or OpenRouter, its transcript is sent to that company with your own key, under
   that company's terms. The summary is saved in that recording's file in your SigmaFlow
   folder, and nowhere else.
+- Ask, in the browser extension's side panel, answers a question about your meetings and
+  conversations only when you send one, with the same AI model. SigmaFlow picks the parts of
+  your transcripts that fit the question and gives them, with the question, to that model.
+  With Apple's model or your own model on this Mac, they stay on your Mac. With Claude or
+  OpenRouter, they are sent to that company with your own key, under that company's terms.
+  The chat is kept only in your browser until it closes, and nowhere else.
 
 SigmaFlow never sells, shares or uses any of this for advertising, and nobody at SigmaFlow
 can see it.

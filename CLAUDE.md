@@ -1101,14 +1101,34 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
   Archive page). The extension is a front end; every recording is still `MeetingSession` or
   `NotesSession`, filed and transcribed exactly as from the app. `Support/BrowserRecordings.swift`
   answers it and pushes `rec.state` and `rec.lines` (the last 200 lines) every 0.4 s when they
-  change. Three pages: the **popup** (on a call tab Record this meeting?, With video / Audio only
-  and the site's Always record switch; elsewhere In the room, Record meeting / Record
-  conversation; while recording REC, Pause, Stop; Your recordings; the site switch now reads
-  "Fix spelling and Autowrite on <host>"; a Settings view), the **side panel** (`sidepanel.html`:
-  the room buttons and Recent, or the recording with its lines; the top-right icon hides it and
-  the toolbar icon carries a 7 px red dot meanwhile), and the **recordings tab**
-  (`recordings.html`, `#meetings`, `#conversations`, `#dictations`, `#meetings/<folder path>?t=`):
-  read only, exact-word search, a transcript that plays from any line.
+  change. Two pages: the **side panel** (`sidepanel.html`) and the **recordings tab**
+  (`recordings.html`, `#meetings`, `#conversations`, `#dictations`, `#meetings/<folder path>?t=`:
+  read only, exact-word search, a transcript that plays from any line).
+  - **The toolbar icon opens the side panel; there is no popup** (extension 1.3.0, 3 Dec 2026,
+    Gokul: "like how TwinMind is opening up"). `chrome.action.onClicked` opens it for the window
+    (a second click closes it, through the panel's `panel:<windowId>` port), never Chrome's
+    `openPanelOnActionClick`: that click is what lets tab capture film the tab, and a click
+    inside a side panel alone doesn't count (Chrome gives side panels no activeTab). A call tab
+    the icon wasn't clicked on is refused tab capture, and the meeting films the call's window as
+    the desktop card does. The panel holds everything the popup did: on a call tab Record this
+    meeting? (With video / Audio only, Always record), In the room (Record meeting / Record
+    conversation), Recent (each opens the recordings tab), the gear's Settings (ask to record
+    calls, Always record, Fix my spelling, the site switch "Fix spelling and Autowrite on
+    <host>"), and while recording the status row and the lines; the top-right icon hides it and
+    the toolbar icon carries a 7 px red dot meanwhile.
+  - **Ask** (same day; Paper Explorations, "Browser extension: Ask", Ask / Answer): a question
+    box at the panel's foot, answered by the Styles page's engine (`Support/RecordingsChat.swift`,
+    `ask.start` / `ask.part` / `ask.stop`). `AskSources` picks up to six recordings by search's
+    meaning index (only when its model is already loaded, never waited for) and the question's
+    words, the two newest first when it says last, latest, today or yesterday; each is given
+    whole when it fits, else the lines around its moments, else (newest, nothing matching) its
+    start and end. Recordings are R1, R2; the model cites `[R2 12:02]`, the panel strips those
+    and lists the moments under the answer, each opening its transcript at that time. Apple gets
+    3,200 characters with Tamil lines left out (it refuses Tamil); any engine told the text is
+    too long is asked again with half. Follow-ups carry the last four turns; the chat lives in
+    `chrome.storage.session` until the browser closes. The foot says the engine and "on this
+    Mac" or "with your key". `SigmaFlow --ask-check "QUESTION" [--engine ...]` answers from the
+    real folder and prints what it read.
   - **With video films only that tab.** The background asks `tabCapture.getMediaStreamId` on the
     popup's click (Chrome needs the invocation), `offscreen.html` records it as MP4 (HEVC, else
     H.264 level 5.2, 20 Mbit/s, since 3 Dec 2026) at exactly twice the tab's page size, at most

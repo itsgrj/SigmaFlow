@@ -1,10 +1,15 @@
-// The side panel (Paper Explorations, "Browser extension version 1", Side panel / No call /
-// Ready, Call tab / Recording, Hidden while recording, In the room / Recording conversation).
+// The side panel: SigmaFlow in the browser, opened by the toolbar icon (3 Dec 2026, Gokul:
+// "like how TwinMind is opening up"; before 1.3.0 the icon opened a popup). Paper
+// Explorations, "Browser extension version 1" (Side panel / ...) and "Browser extension:
+// Ask, after version 1" (Ask / Answer).
 //
-// Ready: a meeting or a conversation in the room, and your recent recordings, each opening
-// in the recordings tab. Recording: the status row, the tab being filmed, and the lines as
-// they are said, in the notes card's layout. The icon at the top right hides the panel; the
-// recording goes on, and the toolbar icon carries a small red dot meanwhile.
+// Ready: on a call tab, Record this meeting? (With video or Audio only, and the site's Always
+// record); a meeting or a conversation in the room; your recent recordings, each opening in
+// the recordings tab; and at the foot, Ask: a question about your recordings, answered by the
+// Styles page's AI model with the moments it came from, each opening its transcript there.
+// Recording: the status row, the tab being filmed, and the lines as they are said, in the
+// notes card's layout. The icon at the top right hides the panel; the recording goes on, and
+// the toolbar icon carries a small red dot meanwhile. The gear holds the browser's settings.
 
 let connected = false;
 let rec = { type: "rec.state" };
@@ -13,22 +18,45 @@ let frame = null;
 let view = null;
 let recent = null;
 let followLines = true;
+let showingSettings = false;
+let tab = null;
+let site = null;
+let settings = { ...DEFAULTS };
+let fixSpelling = false;
 
+$("gear").innerHTML = icon("settings");
 $("hide").innerHTML = icon("right-panel--close");
 $("hide").onclick = () => window.close();
+$("gear").onclick = () => {
+  showingSettings = !showingSettings;
+  draw();
+};
 
 function draw() {
-  const next = !connected ? "closed" : rec.folderMissing ? "folder" : rec.kind ? "rec-" + rec.kind + (rec.tabFilm ? "-film" : "") : "ready";
+  const next = !connected ? "closed" : rec.folderMissing ? "folder" : rec.kind ? "rec-" + rec.kind + (rec.tabFilm ? "-film" : "")
+    : showingSettings ? "settings" : "ready";
+  drawStatus();
   if (next !== view) {
     view = next;
     document.body.classList.toggle("card", next.startsWith("rec-"));
     if (next === "closed") drawClosed();
     else if (next === "folder") drawFolder();
+    else if (next === "settings") drawSettings();
     else if (next === "ready") drawReady();
     else drawRecording();
   } else if (rec.kind) {
     tick();
+  } else if (next === "ready") {
+    drawEngine();
   }
+}
+
+function drawStatus() {
+  const status = $("status");
+  status.className = "status " + (connected ? "on" : "off");
+  status.title = connected ? "Connected to SigmaFlow" : "SigmaFlow isn’t open";
+  $("gear").classList.toggle("on", showingSettings && !rec.kind);
+  $("gear").hidden = !!rec.kind;
 }
 
 function drawClosed() {
@@ -48,41 +76,102 @@ function drawFolder() {
 
 function drawReady() {
   $("body").innerHTML = `
-    <div class="section">
-      <div class="eyebrow">In the room</div>
-      <button class="btn wide" id="roomMeeting">${icon("microphone")}<span class="grow">Record meeting</span><span class="keys">⌃⌥M</span></button>
-      <button class="btn wide" id="roomNotes">${icon("camera")}<span class="grow">Record conversation</span><span class="keys">⌃⌥N</span></button>
-    </div>
-    <div class="recent">
-      <div class="recent-head">
-        <span class="eyebrow">Recent</span>
-        <button class="icon-btn" id="allRecordings" title="Your recordings">${icon("launch")}</button>
+    <div class="top">
+      <div id="call"></div>
+      <div class="section">
+        <div class="eyebrow">In the room</div>
+        <button class="btn wide" id="roomMeeting">${icon("microphone")}<span class="grow">Record meeting</span><span class="keys">⌃⌥M</span></button>
+        <button class="btn wide" id="roomNotes">${icon("camera")}<span class="grow">Record conversation</span><span class="keys">⌃⌥N</span></button>
       </div>
-      <div id="recentRows"></div>
-    </div>`;
+    </div>
+    <div class="middle" id="middle"></div>
+    <form class="composer" id="composer">
+      <div class="field">
+        <textarea id="question" rows="1" placeholder="Ask about your meetings and conversations"></textarea>
+        <button class="icon-btn send" id="send" type="submit"></button>
+      </div>
+      <div class="engine" id="engine"></div>
+    </form>`;
   $("roomMeeting").onclick = () => ask({ type: "meeting.start", call: false });
   $("roomNotes").onclick = () => ask({ type: "notes.start" });
+  setUpComposer();
+  drawCall();
+  drawMiddle();
+  drawEngine();
+}
+
+// On a call tab: the popup's question, as it was.
+function drawCall() {
+  const box = $("call");
+  if (!box) return;
+  if (!site || !(site.room || (tab && tab.audible))) {
+    box.innerHTML = "";
+    return;
+  }
+  const always = settings.always.includes(site.host);
+  box.innerHTML = `
+    <div class="call">
+      <div class="where">${icon("phone")}<span>${esc(site.name)}</span></div>
+      <div class="question">Record this meeting?</div>
+      <div class="pair">
+        <button class="btn inverted" id="withVideo">${icon("video")}With video</button>
+        <button class="btn" id="audioOnly">${icon("microphone")}Audio only</button>
+      </div>
+      <div class="always">
+        <span class="grow">Always record ${esc(alwaysName(site.host))}</span>
+        <button class="switch" id="always" role="switch" aria-checked="${always}"></button>
+      </div>
+    </div>`;
+  $("withVideo").onclick = () => tell({ type: "record.call", tabId: tab.id, video: true });
+  $("audioOnly").onclick = () => tell({ type: "record.call", tabId: tab.id, video: false });
+  $("always").onclick = async () => {
+    const list = new Set(settings.always);
+    if (list.has(site.host)) list.delete(site.host); else list.add(site.host);
+    settings.always = [...list];
+    await setPref("always", settings.always);
+    drawCall();
+  };
+}
+
+function drawMiddle() {
+  const middle = $("middle");
+  if (!middle) return;
+  if (chat.turns.length) drawThread(middle);
+  else drawRecent(middle);
+}
+
+function drawRecent(middle) {
+  middle.innerHTML = `
+    <div class="recent-head">
+      <span class="eyebrow">Recent</span>
+      <button class="icon-btn" id="allRecordings" title="Your recordings">${icon("launch")}</button>
+    </div>
+    <div id="recentRows"></div>`;
   $("allRecordings").onclick = () => openRecordings();
+  if (recent) drawRecentRows();
   loadRecent();
 }
 
 async function loadRecent() {
   const [meetings, conversations] = await Promise.all([
-    ask({ type: "library.list", kind: "meetings", limit: 6 }),
-    ask({ type: "library.list", kind: "conversations", limit: 6 }),
+    ask({ type: "library.list", kind: "meetings", limit: 8 }),
+    ask({ type: "library.list", kind: "conversations", limit: 8 }),
   ]);
-  const items = [
+  recent = [
     ...(meetings.items || []).map((m) => ({ ...m, kind: "meetings" })),
     ...(conversations.items || []).map((c) => ({ ...c, kind: "conversations" })),
-  ].sort((a, b) => b.date - a.date).slice(0, 6);
-  recent = items;
+  ].sort((a, b) => b.date - a.date).slice(0, 8);
+  drawRecentRows();
+}
+
+function drawRecentRows() {
   const rows = $("recentRows");
   if (!rows) return;
-  if (!items.length) {
-    rows.innerHTML = "";
+  if (!recent.length) {
+    rows.innerHTML = `<div class="empty">Your meetings and conversations show up here.</div>`;
     return;
   }
-  rows.innerHTML = items.map((item, i) => `
+  rows.innerHTML = recent.map((item, i) => `
     <div class="row" data-i="${i}">
       ${icon(item.kind === "meetings" ? "microphone" : "notebook")}
       <div class="text"><span class="title">${esc(recordingTitle(item))}</span><span class="meta">${esc(recordingMeta(item))}</span></div>
@@ -94,6 +183,295 @@ async function loadRecent() {
       openRecordings(`#${item.kind}/${encodeURIComponent(item.rid)}`);
     };
   });
+}
+
+// MARK: Ask
+
+// The chat stays while the browser is open (storage.session), so closing the panel keeps it.
+let chat = { turns: [] };
+// ask.part messages that came before ask.start's answer named their turn.
+const early = new Map();
+
+function writing() {
+  return chat.turns.some((turn) => !turn.done);
+}
+
+function saveChat() {
+  const turns = chat.turns.filter((t) => t.done).map(({ el, ask, ...turn }) => turn);
+  chrome.storage.session?.set({ chat: { turns } }).catch(() => {});
+}
+
+function drawEngine() {
+  const engine = $("engine");
+  if (!engine || !rec.askEngine) return;
+  engine.textContent = rec.askEngine + (rec.askOnMac ? ", on this Mac" : ", with your key");
+}
+
+function setUpComposer() {
+  const box = $("question");
+  const grow = () => {
+    box.style.height = "auto";
+    box.style.height = Math.min(box.scrollHeight, 120) + "px";
+  };
+  box.oninput = grow;
+  box.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $("composer").requestSubmit();
+    }
+  };
+  $("composer").onsubmit = (event) => {
+    event.preventDefault();
+    if (writing()) stopAsking();
+    else submitQuestion();
+  };
+  drawSend();
+}
+
+function drawSend() {
+  const send = $("send");
+  if (!send) return;
+  const busy = writing();
+  send.innerHTML = icon(busy ? "stop" : "send");
+  send.title = busy ? "Stop" : "Ask";
+}
+
+async function submitQuestion() {
+  const box = $("question");
+  const question = box.value.trim();
+  if (!question) return;
+  const history = chat.turns.filter((t) => t.done && !t.error && t.a).slice(-4).map((t) => ({ q: t.q, a: withoutRefs(t.a) }));
+  const turn = { q: question, a: "", moments: [], done: false };
+  chat.turns.push(turn);
+  box.value = "";
+  box.style.height = "auto";
+  drawMiddle();
+  drawSend();
+  const answer = await ask({ type: "ask.start", question, history }, 8000);
+  if (!answer.ok) {
+    turn.done = true;
+    turn.error = answer.reason === "app" ? "SigmaFlow isn’t open on this Mac." : "SigmaFlow didn’t answer. Try again.";
+    drawTurn(turn);
+    drawSend();
+    return;
+  }
+  turn.ask = answer.ask;
+  if (early.has(turn.ask)) {
+    onPart(early.get(turn.ask));
+    early.delete(turn.ask);
+  }
+}
+
+function stopAsking() {
+  for (const turn of chat.turns) {
+    if (turn.done) continue;
+    if (turn.ask) ask({ type: "ask.stop", ask: turn.ask });
+    turn.done = true;
+    if (!turn.a) turn.error = "Stopped.";
+    drawTurn(turn);
+  }
+  drawSend();
+  saveChat();
+}
+
+function onPart(message) {
+  const turn = chat.turns.find((t) => t.ask === message.ask);
+  if (!turn) {
+    early.set(message.ask, message);
+    return;
+  }
+  if (turn.done) return;
+  if (typeof message.text === "string") turn.a = message.text;
+  if (message.done) {
+    turn.done = true;
+    turn.moments = message.moments || [];
+    if (message.error) turn.error = message.error;
+    saveChat();
+    drawSend();
+  }
+  drawTurn(turn);
+}
+
+// [R2 12:02] marks where each fact came from; the moments under the answer say it instead.
+function withoutRefs(text) {
+  return String(text || "")
+    .replace(/\s*[\[(][^\[\]()]*\bR\d+[^\[\]()]*[\])]/g, "")
+    .replace(/\s*[\[(]\s*R?\d*[^\])]*$/, "")
+    .replace(/\s+([.,;:])/g, "$1");
+}
+
+// The answer's words: paragraphs, and a list where the model wrote one.
+function answerHTML(text) {
+  const clean = withoutRefs(text).replace(/\*\*|__/g, "").trim();
+  let html = "";
+  let list = false;
+  for (const raw of clean.split("\n")) {
+    const line = raw.trim();
+    const item = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (item) {
+      if (!list) { html += "<ul>"; list = true; }
+      html += `<li>${esc(item[1])}</li>`;
+      continue;
+    }
+    if (list) { html += "</ul>"; list = false; }
+    if (line) html += `<p>${esc(line.replace(/^#+\s*/, ""))}</p>`;
+  }
+  if (list) html += "</ul>";
+  return html;
+}
+
+function shortDay(ms) {
+  const date = new Date(ms);
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+function drawThread(middle) {
+  middle.innerHTML = `
+    <div class="recent-head">
+      <span class="eyebrow">Ask</span>
+      <span class="head-tools">
+        <button class="icon-btn" id="newChat" title="New chat">${icon("add")}</button>
+        <button class="icon-btn" id="allRecordings" title="Your recordings">${icon("launch")}</button>
+      </span>
+    </div>
+    <div class="thread" id="thread"></div>`;
+  $("newChat").onclick = () => {
+    if (writing()) stopAsking();
+    chat = { turns: [] };
+    saveChat();
+    drawMiddle();
+    $("question")?.focus();
+  };
+  $("allRecordings").onclick = () => openRecordings();
+  const thread = $("thread");
+  chat.turns.forEach((turn, i) => {
+    const el = document.createElement("div");
+    el.className = "turn";
+    el.dataset.i = i;
+    thread.append(el);
+    turn.el = el;
+    drawTurn(turn, true);
+  });
+  middle.scrollTop = middle.scrollHeight;
+}
+
+function drawTurn(turn, quiet) {
+  const el = turn.el && turn.el.isConnected ? turn.el : null;
+  if (!el) return drawMiddle();
+  const middle = $("middle");
+  const atEnd = middle && middle.scrollHeight - middle.scrollTop - middle.clientHeight < 60;
+  el.innerHTML = `
+    <div class="q">${esc(turn.q)}</div>
+    <div class="a">
+      <div class="a-text"></div>
+      ${turn.moments.length ? `<div class="moments">${turn.moments.map((m, j) => `
+        <div class="moment" data-j="${j}">${icon("play", "small")}<span class="t">${clock(m.t)}</span><span class="title">[ ${esc(shortDay(m.date))} ] ${esc(m.title)}</span></div>`).join("")}</div>` : ""}
+      ${turn.error ? `<div class="a-error">${esc(turn.error)}</div>` : ""}
+    </div>`;
+  const text = el.querySelector(".a-text");
+  if (turn.a) text.innerHTML = answerHTML(turn.a);
+  else if (!turn.done) text.append(orbCanvas());
+  else text.remove();
+  el.querySelectorAll(".moment").forEach((row) => {
+    row.onclick = () => {
+      const m = turn.moments[Number(row.dataset.j)];
+      openRecordings(`#${m.kind}/${encodeURIComponent(m.rid)}?t=${Math.floor(m.t)}`);
+    };
+  });
+  if (!quiet && atEnd && middle) middle.scrollTop = middle.scrollHeight;
+}
+
+// MARK: Settings (the popup's, as they were)
+
+async function offSites() {
+  const { off } = await chrome.storage.local.get("off");
+  return Array.isArray(off) ? off : [];
+}
+
+async function drawSettings() {
+  const hosts = [...ALWAYS_SITES.map((s) => s.host), ...settings.always.filter((h) => !ALWAYS_SITES.some((s) => s.host === h))];
+  const host = tab && hostOf(tab.url || "");
+  const siteOn = host ? !(await offSites()).includes(host) : false;
+  if (view !== "settings") return;
+  const sw = (id, on) => `<button class="switch" id="${id}" role="switch" aria-checked="${!!on}"></button>`;
+  $("body").innerHTML = `
+    <div class="settings">
+      <div class="settings-head">
+        <button class="icon-btn" id="back" title="Back">${icon("arrow--left")}</button>
+        <span>Settings</span>
+      </div>
+      <div class="setting"><span class="grow">Ask to record calls in this browser</span>${sw("askCalls", settings.askCalls)}</div>
+      <div class="group">
+        <div>
+          <div class="eyebrow">Always record</div>
+          <div class="sub">Audio starts by itself. Video needs one click on SigmaFlow.</div>
+        </div>
+        ${hosts.map((h, i) => `<div class="setting"><span class="grow">${esc(alwaysName(h))}</span>${sw("always" + i, settings.always.includes(h))}</div>`).join("")}
+      </div>
+      <div class="setting"><span class="grow">Fix my spelling as I type</span>${sw("fixSpelling", fixSpelling)}</div>
+      ${host ? `<div class="setting"><span class="grow">Fix spelling and Autowrite on ${esc(host)}</span>${sw("siteSwitch", siteOn)}</div>` : ""}
+      <div class="setting link" id="more"><span class="grow">More settings in SigmaFlow</span><span>→</span></div>
+    </div>`;
+  const redraw = () => { view = null; draw(); };
+  $("back").onclick = () => { showingSettings = false; draw(); };
+  $("askCalls").onclick = async () => {
+    settings.askCalls = !settings.askCalls;
+    await setPref("askCalls", settings.askCalls);
+    redraw();
+  };
+  hosts.forEach((h, i) => {
+    $("always" + i).onclick = async () => {
+      const set = new Set(settings.always);
+      if (set.has(h)) set.delete(h); else set.add(h);
+      settings.always = [...set];
+      await setPref("always", settings.always);
+      redraw();
+    };
+  });
+  $("fixSpelling").onclick = async () => {
+    const reply = await tell({ type: "fixSpelling.set", on: !fixSpelling });
+    fixSpelling = !!reply.fixSpelling;
+    redraw();
+  };
+  if ($("siteSwitch")) {
+    $("siteSwitch").onclick = async () => {
+      const off = new Set(await offSites());
+      if (off.has(host)) off.delete(host); else off.add(host);
+      await chrome.storage.local.set({ off: [...off] });
+      redraw();
+    };
+  }
+  $("more").onclick = () => tell({ type: "openApp" });
+}
+
+// MARK: The tab in front, for the call question
+
+async function refreshTab() {
+  const [front] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  tab = front || null;
+  site = tab ? callSite(tab.url || "") : null;
+  if (view === "ready") drawCall();
+  else if (view === "settings") { view = null; draw(); }
+}
+
+chrome.tabs.onActivated.addListener(refreshTab);
+chrome.windows.onFocusChanged.addListener(refreshTab);
+chrome.tabs.onUpdated.addListener((id, info) => {
+  if (tab && id === tab.id && (info.url || "audible" in info)) refreshTab();
+});
+
+// The toolbar icon, clicked while this is open, closes it (background.js).
+async function watchToolbar() {
+  const win = await chrome.windows.getCurrent().catch(() => null);
+  if (!win) return;
+  const open = () => {
+    const port = chrome.runtime.connect({ name: "panel:" + win.id });
+    port.onMessage.addListener((message) => {
+      if (message.type === "panel.close") window.close();
+    });
+    port.onDisconnect.addListener(() => setTimeout(open, 300));
+  };
+  open();
 }
 
 // MARK: Recording: the Mac app's live notes card (UI/NotesPanel.swift)
@@ -382,9 +760,15 @@ function keepNewestInView() {
 // MARK: Start
 
 async function main() {
+  settings = await prefs();
+  const stored = await chrome.storage.session?.get("chat").catch(() => null);
+  if (stored && stored.chat && Array.isArray(stored.chat.turns)) chat = { turns: stored.chat.turns };
+  await refreshTab();
   const status = await tell({ type: "status" });
   connected = !!status.app;
+  fixSpelling = !!status.fixSpelling;
   draw();
+  watchToolbar();
   listen((message) => {
     if (message.type === "conn") {
       connected = !!message.app;
@@ -393,7 +777,7 @@ async function main() {
       const wasKind = rec.kind;
       rec = message;
       // A recording just ended: the recent list has it now (once filed).
-      if (wasKind && !rec.kind) setTimeout(() => view === "ready" && loadRecent(), 1500);
+      if (wasKind && !rec.kind) setTimeout(() => view === "ready" && !chat.turns.length && loadRecent(), 1500);
       draw();
     } else if (message.type === "rec.lines") {
       lines = message.lines || [];
@@ -402,6 +786,8 @@ async function main() {
     } else if (message.type === "film.frame") {
       frame = message.data;
       drawFrame();
+    } else if (message.type === "ask.part") {
+      onPart(message);
     }
   });
 }

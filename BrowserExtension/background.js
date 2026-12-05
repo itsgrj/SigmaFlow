@@ -20,11 +20,13 @@
 // toolbar card (pick 07) answers nothing and asks nothing.
 //
 // Since 1.2.0 (30 Nov 2026, Paper Explorations, "Browser extension version 1") it also
-// records: the popup asks on a call tab, With video or Audio only, and SigmaFlow records the
+// records. Since 1.3.0 everything is in the side panel, which the toolbar icon opens (there
+// is no popup): on a call tab it asks With video or Audio only, and SigmaFlow records the
 // meeting as it would from the app. With video, this tab's picture comes from Chrome's tab
-// capture (offscreen.html), sent to SigmaFlow in pieces. The popup, the side panel and the
+// capture (offscreen.html), sent to SigmaFlow in pieces. The side panel and the
 // recordings tab ask SigmaFlow through here (app.ask) and hear its status (rec.state,
-// rec.lines) through their "ui" ports. SigmaFlow asks one more thing:
+// rec.lines, and Ask's answers as ask.part) through their "ui" ports. SigmaFlow asks one
+// more thing:
 //
 //   call.which  a call started in this browser: its site, whether to record it at once
 //               (Always record), and whether to ask at all
@@ -97,6 +99,11 @@ async function onMessage(message) {
   }
   if (message.type === "rec.lines") {
     recLines = message;
+    toUI(message);
+    return;
+  }
+  if (message.type === "ask.part") {
+    // An answer to the side panel's Ask, growing; the panel that asked keeps it.
     toUI(message);
     return;
   }
@@ -474,7 +481,37 @@ function onFilm(message) {
   }
 }
 
+// MARK: The toolbar icon opens the side panel (3 Dec 2026, Gokul: like TwinMind's)
+//
+// There is no popup any more: a click opens SigmaFlow's side panel in that window, and a
+// click while it is open closes it. Opened here rather than by Chrome's openPanelOnActionClick
+// because this click is what lets the extension film the tab (tab capture needs the
+// extension invoked on that page; a click inside the side panel alone doesn't count).
+
+const panels = new Map(); // windowId -> the side panel's port in that window
+
+chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {});
+
+chrome.action.onClicked.addListener((tab) => {
+  const open = panels.get(tab.windowId);
+  if (open) {
+    try { open.postMessage({ type: "panel.close" }); } catch {}
+    panels.delete(tab.windowId);
+    return;
+  }
+  // Inside the click, with nothing awaited first: Chrome opens a side panel only then.
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+});
+
 chrome.runtime.onConnect.addListener((p) => {
+  if (p.name.startsWith("panel:")) {
+    const windowId = Number(p.name.slice(6));
+    panels.set(windowId, p);
+    p.onDisconnect.addListener(() => {
+      if (panels.get(windowId) === p) panels.delete(windowId);
+    });
+    return;
+  }
   if (p.name === "ui") {
     uiPorts.add(p);
     p.onDisconnect.addListener(() => uiPorts.delete(p));
@@ -492,12 +529,13 @@ chrome.runtime.onConnect.addListener((p) => {
   }
 });
 
-// Record the meeting on a call tab: the popup's With video or Audio only. `streamId` is the
-// tab's picture from Chrome's tab capture.
+// Record the meeting on a call tab: the side panel's With video or Audio only. `streamId` is
+// the tab's picture from Chrome's tab capture.
 async function recordCall({ tabId, video, streamId }) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   const site = tab ? callSite(tab.url || "") : null;
-  // The popup's click is the invocation tab capture needs; asked here so the popup may close.
+  // Allowed on a tab the toolbar icon was clicked on (the side panel opened there); on any
+  // other tab Chrome refuses, and SigmaFlow films the call's window instead.
   if (video && !streamId) {
     try { streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }); } catch { streamId = null; }
   }

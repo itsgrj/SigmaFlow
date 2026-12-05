@@ -1,4 +1,5 @@
-/* The side panel (Paper Explorations, "Browser extension version 1", Side panel / ...). */
+/* The side panel, opened by the toolbar icon (Paper Explorations, "Browser extension version 1",
+   Side panel / ..., and "Browser extension: Ask, after version 1"). */
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; background: var(--bg); min-width: 300px; }
 .grow { flex: 1; min-width: 0; }
@@ -7,10 +8,65 @@ body { display: flex; flex-direction: column; background: var(--bg); min-width: 
 .bar .name { font-size: 13px; color: var(--ink2); }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-.section { padding: 16px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+/* The connected dot beside the name: ink while SigmaFlow answers, dim while it isn't open. */
+.bar .status { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); flex: 0 0 6px; }
+.bar .status.off { background: var(--dim); }
+.bar .icon-btn.on { background: var(--selected); color: var(--ink); }
+
+/* Ready: the call question and the room's buttons stay put, Recent or the chat scrolls,
+   and the question box sits at the foot. */
+.top { flex: 0 0 auto; border-bottom: 1px solid var(--border); }
+.section { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 0 0 auto; }
 .section .btn .keys { font-family: var(--mono); font-size: 11px; color: var(--dim); }
-.recent { flex: 1; min-height: 0; overflow: auto; padding-top: 8px; }
+.middle { flex: 1; min-height: 0; overflow: auto; padding-top: 8px; }
 .recent-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; }
+.recent-head .head-tools { display: flex; gap: 2px; }
+
+/* On a call tab: Record this meeting? (the popup's box, Paper "Popup / Call found") */
+.call { margin: 16px 16px 0; border: 1px solid var(--border-strong); background: rgba(255, 255, 255, .04); border-radius: var(--radius-card); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.call .where { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--ink2); }
+.call .where svg.i { width: 13px; height: 13px; }
+.call .question { font-size: 16px; line-height: 21px; }
+.call .pair { display: flex; gap: 8px; }
+.call .pair .btn { flex: 1; }
+.call .always { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding-top: 12px; font-size: 13px; line-height: 16px; }
+
+/* Ask (Paper, "Browser extension: Ask", Ask / Answer): the question on the right in a fill,
+   the answer in a card under it, the moments it came from under a hairline. */
+.thread { display: flex; flex-direction: column; gap: 20px; padding: 4px 16px 20px; }
+.turn { display: flex; flex-direction: column; gap: 10px; }
+.turn .q { align-self: flex-end; max-width: 88%; background: var(--selected); border-radius: var(--radius-card); padding: 9px 12px; font-size: 14px; line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn .a { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--editor); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.a-text { font-size: 14px; line-height: 20px; color: var(--ink); overflow-wrap: anywhere; }
+.a-text p { margin: 0 0 8px; }
+.a-text p:last-child { margin-bottom: 0; }
+.a-text ul { margin: 0 0 8px; padding-left: 16px; }
+.a-text li { margin-bottom: 4px; }
+.a-text canvas.orb { width: 20px; height: 20px; display: block; }
+.moments { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; }
+.moment { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: var(--radius-chip); cursor: pointer; color: var(--ink2); font-size: 12px; line-height: 16px; min-width: 0; }
+.moment:hover { background: var(--hover); color: var(--ink); }
+.moment .t { font-family: var(--mono); font-size: 11px; flex: 0 0 auto; }
+.moment .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.a-error { font-size: 13px; line-height: 17px; color: var(--dim); }
+
+.composer { flex: 0 0 auto; padding: 12px 16px 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.composer .field { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--border-strong); background: var(--control); border-radius: var(--radius-card); padding: 6px 6px 6px 12px; }
+.composer .field:focus-within { border-color: rgba(255, 255, 255, .32); }
+.composer textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: none; color: var(--ink); font: 14px/20px var(--pixel); padding: 3px 0; max-height: 120px; }
+.composer textarea::placeholder { color: var(--dim); }
+.composer .send { color: var(--ink); }
+.composer .engine { font-size: 11.5px; line-height: 14px; color: var(--dim); text-align: right; min-height: 14px; }
+
+/* Settings (the popup's) */
+.settings { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.settings-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.setting { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 16px; }
+.group { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.group .sub { font-size: 12px; line-height: 16px; color: var(--ink2); }
+.group .setting { padding: 0; border: 0; }
+.setting.link { cursor: pointer; color: var(--ink2); }
+.setting.link:hover { background: var(--hover); }
 
 
 .center { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 24px; }

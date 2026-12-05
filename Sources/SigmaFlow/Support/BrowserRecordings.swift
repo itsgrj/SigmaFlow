@@ -6,10 +6,12 @@ import Foundation
 // recording is SigmaFlow's own (MeetingSession, NotesSession), heard, filed and transcribed
 // on this Mac exactly as one started from the app. What the extension adds:
 //
-//   - the question, in its toolbar popup, on a call tab: With video or Audio only;
+//   - the question, in its side panel (the toolbar icon opens it), on a call tab: With video
+//     or Audio only;
 //   - the film of that one tab (Chrome's tab capture), sent here in pieces, so another tab
 //     in front is never filmed (the open issue of 12 Nov 2026);
-//   - a side panel with the recording's status and its lines as they are said;
+//   - the side panel's recording status and its lines as they are said, and Ask, questions
+//     about the recordings (Support/RecordingsChat.swift);
 //   - a tab with Meetings, Conversations and Dictations, read from the SigmaFlow folder.
 //
 // Everything rides the same native port as spelling and Autowrite (BrowserBridge). Files
@@ -163,6 +165,10 @@ final class BrowserRecordings {
             state["preparing"] = notes.isPreparing
         }
         if let error = meeting.lastError { state["error"] = error }
+        // Who answers Ask in the side panel, and whether the question leaves this Mac.
+        let engine = Settings.shared.styleEngine
+        state["askEngine"] = engine.shortName
+        state["askOnMac"] = engine == .apple || engine == .local
         return state
     }
 
@@ -271,6 +277,13 @@ final class BrowserRecordings {
             reply(search(kind: message["kind"] as? String, query: message["query"] as? String ?? ""))
         case "dictations.list":
             reply(dictations(limit: message["limit"] as? Int ?? 300))
+        case "ask.start":
+            reply(RecordingsChat.shared.start(
+                question: message["question"] as? String ?? "",
+                history: message["history"] as? [[String: Any]] ?? [], connection: connection))
+        case "ask.stop":
+            if let ask = message["ask"] as? String { RecordingsChat.shared.stop(ask) }
+            reply(["ok": true])
         case "library.reveal":
             if let library = library(message["kind"] as? String), let rid = message["rid"] as? String,
                let found = library.meeting(rid) {
