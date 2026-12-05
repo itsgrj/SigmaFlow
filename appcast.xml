@@ -7,6 +7,15 @@
     <link>https://github.com/itsgrj/SigmaFlow/releases</link>
     <language>en</language>
     <item>
+      <title>SigmaFlow 1.3.8</title>
+      <pubDate>Sat, 05 Dec 2026 12:44:32 GMT</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>1.3.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/itsgrj/SigmaFlow/releases/tag/v1.3.8</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/itsgrj/SigmaFlow/releases/download/v1.3.8/SigmaFlow.dmg" length="70084666" type="application/octet-stream" sparkle:edSignature="1DR8liuLPJb524IVdGrnKys8jM8TR0sdaiCQuKjG7YRCSn1bMIUzwijAd3Xx2GzmlYA9IyEA0UMWfetrc7agAg=="/>
+    </item>
+    <item>
       <title>SigmaFlow 1.3.7</title>
       <pubDate>Thu, 03 Dec 2026 08:31:11 GMT</pubDate>
       <sparkle:version>18</sparkle:version>
