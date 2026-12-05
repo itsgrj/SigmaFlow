@@ -289,6 +289,17 @@ enum MeetingMarkdown {
         }.joined(separator: "\n")
     }
 
+    /// Row `index` replaced by `parts`, a line split in two by hand (3 Dec 2026); no parts
+    /// takes the row out. Every other byte stays as it was.
+    static func splittingRow(_ text: String, at index: Int, into parts: [MeetingLine]) -> String {
+        var position = 0
+        return text.components(separatedBy: "\n").flatMap { line -> [String] in
+            guard line.trimmingCharacters(in: .whitespaces).hasPrefix("| ["), row(line.trimmingCharacters(in: .whitespaces)) != nil else { return [line] }
+            defer { position += 1 }
+            return position == index ? parts.map(rowText) : [line]
+        }.joined(separator: "\n")
+    }
+
     /// The Speakers line set to `count`, for a line moved to a new speaker. It is otherwise
     /// written at transcription and never counted from labels (two voices can share a name).
     static func settingSpeakers(_ text: String, to count: Int) -> String {

@@ -438,6 +438,7 @@ struct MeetingTranscriptView: View {
                     },
                     onSave: { save(index) },
                     onCancel: { editingRow = nil },
+                    onSplit: { first, second in split(index, first: first, second: second) },
                     speakers: meeting.speakerLabels,
                     onSpeaker: { moveSpeaker(index, to: $0) },
                     fix: fix?.row == index ? fix.map { ($0.fix, $0.lines) } : nil,
@@ -485,6 +486,15 @@ struct MeetingTranscriptView: View {
         }
     }
 
+    /// The line cut in two at the cursor (3 Split a line). Both halves keep its speaker; the
+    /// second's time is heard again (`MeetingLibrary.split`).
+    private func split(_ index: Int, first: String, second: String) {
+        guard editingRow == index else { return }
+        editingRow = nil
+        fix = nil
+        library.split(meeting, row: index, first: first, second: second)
+    }
+
     /// The line given to another speaker, or to a new one, which adds to the Speakers count.
     private func moveSpeaker(_ index: Int, to speaker: String) {
         guard meeting.lines.indices.contains(index), meeting.lines[index].speaker != speaker else { return }
@@ -519,6 +529,7 @@ private struct TranscriptRow: View {
     var onEdit: () -> Void = {}
     var onSave: () -> Void = {}
     var onCancel: () -> Void = {}
+    var onSplit: (_ first: String, _ second: String) -> Void = { _, _ in }
     var speakers: [String] = []
     var onSpeaker: (String) -> Void = { _ in }
     /// A word fixed here whose other places are offered.
@@ -583,7 +594,7 @@ private struct TranscriptRow: View {
             if let speaker = line.speaker { speakerLabel(speaker) }
             if !line.isScreenshot {
                 if isEditing {
-                    LineEditor(draft: draft, onSave: onSave, onCancel: onCancel)
+                    LineEditor(draft: draft, onSave: onSave, onCancel: onCancel, onSplit: onSplit)
                 } else {
                     Text(underlined(line.text))
                         .font(DS.Font.body)

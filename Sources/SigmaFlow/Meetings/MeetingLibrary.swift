@@ -458,6 +458,61 @@ final class MeetingLibrary {
         if speakerMoved { learnVoices(updated) }
     }
 
+    /// Row `index` split in two by hand (`LineSplit`): written at once with the second half at
+    /// an estimated time, then heard again and moved to the time its first word was said.
+    /// Both halves keep the row's speaker; a photo goes with the half being spoken when it
+    /// was taken.
+    func split(_ meeting: Meeting, row index: Int, first: String, second: String) {
+        guard progress[meeting.id] == nil, meeting.lines.indices.contains(index) else { return }
+        let old = meeting.lines[index]
+        let next = meeting.lines[(index + 1)...].first { $0.start >= old.start }?.start
+        let estimate = LineSplit.estimate(start: old.start, next: next, first: first, second: second)
+        guard writeSplit(meeting, row: index, old: old, first: first, second: second, at: estimate) else { return }
+        guard let audio = meeting.audioURL else { return }
+
+        let id = meeting.id
+        Task.detached(priority: .userInitiated) {
+            guard var heard = await LineSplit.heardStart(
+                audio: audio, start: old.start, next: next, first: first, second: second) else { return }
+            heard = min(max(heard, old.start), next ?? heard)
+            await MainActor.run {
+                // Only if nothing has changed those two rows meanwhile.
+                guard let now = self.meeting(id), now.lines.indices.contains(index + 1),
+                      now.lines[index].text == first, now.lines[index + 1].text == second,
+                      Int(heard) != Int(now.lines[index + 1].start) else { return }
+                self.writeSplit(now, row: index, old: old, first: first, second: second, at: heard, replacing: 2)
+            }
+        }
+    }
+
+    /// The row's two halves into the .md in place of `replacing` rows from `index`: one, the
+    /// line as it was, or two, a split whose time was heard again.
+    @discardableResult
+    private func writeSplit(
+        _ meeting: Meeting, row index: Int, old: MeetingLine, first: String, second: String,
+        at time: Double, replacing count: Int = 1
+    ) -> Bool {
+        guard progress[meeting.id] == nil, let url = meeting.transcriptURL,
+              var text = try? String(contentsOf: url, encoding: .utf8) else { return false }
+        var head = old, tail = old
+        head.text = first
+        tail.text = second
+        tail.start = time
+        head.photos = old.photos.filter { (MeetingNaming.photoTime(($0 as NSString).lastPathComponent) ?? old.start) < time }
+        tail.photos = old.photos.filter { !head.photos.contains($0) }
+        tail.screens = []
+        if count == 2 { text = MeetingMarkdown.splittingRow(text, at: index + 1, into: []) }
+        do {
+            try MeetingMarkdown.splittingRow(text, at: index, into: [head, tail]).write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            Log.meetings.error("transcript split failed: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        reload()
+        if let updated = self.meeting(meeting.id) { PictureReader.shared.enqueue(updated, in: self) }
+        return true
+    }
+
     /// A summary just written, into the meeting's .md above the transcript.
     func setSummary(_ summary: MeetingSummary, for id: String) {
         guard let meeting = self.meeting(id), progress[id] == nil, let url = meeting.transcriptURL,

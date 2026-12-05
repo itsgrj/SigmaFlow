@@ -132,14 +132,48 @@ final class MeetingSamples {
     private var levels: [Float] = []
     private var gain: Float = 1
 
-    init(_ url: URL) throws {
+    /// `measuring: false` skips reading the whole file for its level, for reading one stretch
+    /// (`samples(from:to:)`), which is then raised by its own loudness.
+    init(_ url: URL, measuring: Bool = true) throws {
         file = try AVAudioFile(forReading: url)
         let ratio = Self.rate / file.processingFormat.sampleRate
         total = Int((Double(file.length) * ratio).rounded(.down))
-        try measure()
+        if measuring { try measure() }
     }
 
     func seconds(_ sample: Int) -> Double { Double(sample) / Self.rate }
+
+    /// From `from` to `to` seconds of the recording, at the raised level: the whole
+    /// recording's when it was measured, else this stretch's own, worked out the same way.
+    func samples(from: Double, to: Double) -> [Float] {
+        let start = max(0, min(total, Int(from * Self.rate)))
+        let end = max(start, min(total, Int(to * Self.rate)))
+        var out = read(from: start, count: end - start)
+        guard !out.isEmpty else { return [] }
+        var level = gain
+        if levels.isEmpty {
+            var own: [Float] = []
+            out.withUnsafeBufferPointer { values in
+                var offset = 0
+                while offset + Self.frame <= values.count {
+                    var square: Float = 0
+                    vDSP_measqv(values.baseAddress! + offset, 1, &square, vDSP_Length(Self.frame))
+                    own.append(10 * log10(square + 1e-18))
+                    offset += Self.frame
+                }
+            }
+            let sorted = own.sorted()
+            if let loud = sorted.isEmpty ? nil : sorted[Int(Double(sorted.count - 1) * 0.9)] {
+                level = powf(10, (-20 - loud) / 20)
+            }
+        }
+        var count = Int32(out.count)
+        out.withUnsafeMutableBufferPointer { values in
+            vDSP_vsmul(values.baseAddress!, 1, &level, values.baseAddress!, 1, vDSP_Length(values.count))
+            vvtanhf(values.baseAddress!, values.baseAddress!, &count)
+        }
+        return out
+    }
 
     /// Stretches of 4 to 8 seconds, each ending at the quietest 100 ms of its last four, and
     /// none of the near-silent ones. Cutting at pauses alone failed on a meeting where people

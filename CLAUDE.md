@@ -375,6 +375,18 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   every other byte left alone; search re-reads, a speaker move relearns voices. **The Dictionary
   never runs on meetings** (Gokul: "click" and "Cliq" both come up in one call), so nothing here
   changes a word by itself. Transcribe again now asks first (`AskFirstQuestion`): it replaces them.
+  **A line can be split in two** (3 Dec 2026, Gokul, from the archived 3B; Paper Explorations,
+  "3 Split a line", two states): in the open line, a cursor put between two words by a click or
+  an arrow key (not by typing) gets Split here over it (`CaretTracker` asks the field editor,
+  since SwiftUI tells nothing about a text field's cursor). Both halves keep the speaker; the
+  speaker menu moves the second. The .md keeps one time per row, so `MeetingLibrary.split`
+  writes the second half at once at an estimate (its share of the words) and then
+  `LineSplit.heardStart` hears the row's stretch again (Parakeet V3, IndicConformer for Tamil
+  letters, never downloading it) and moves the row to its first word's time, refusing a match
+  past the next row or too early to leave the first half time to be said.
+  `SigmaFlow --split-check FOLDER [PAIRS]` joins neighbouring rows by different speakers and
+  splits them back: 3 Dec 2026, 34 of 48 joins within 1 s across an English and a Tamil
+  meeting, 9 left at the estimate, about 0.1 to 1.3 s each.
 - **Summary** (3 Dec 2026, picks 4B, and 4A on a filmed meeting; Meetings/MeetingSummary.swift,
   UI/MeetingSummaryView.swift). Summarize sits beside Ask Claude until a meeting has one and never
   runs by itself. It uses the Styles page's engine (`SummaryWriter`); a transcript longer than the

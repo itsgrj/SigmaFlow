@@ -484,6 +484,61 @@ enum MeetingCheck {
             }
             return true
         }
+        // `--split-check FOLDER [PAIRS]`: how well Split here's second listen finds a time.
+        // Joins pairs of neighbouring rows by different speakers, as the diarizer sometimes
+        // does, splits each at the join as `MeetingLibrary.split` would, and prints the second
+        // row's real time beside the estimate and the time heard again. Reads, writes nothing.
+        if let index = args.firstIndex(of: "--split-check"), index + 1 < args.count {
+            NSApp.setActivationPolicy(.accessory)
+            let pairs = index + 2 < args.count ? Int(args[index + 2]) ?? 12 : 12
+            Task { @MainActor in
+                guard let meeting = MeetingLibrary.read(URL(fileURLWithPath: args[index + 1])), let audio = meeting.audioURL else {
+                    print("split check: no recording there")
+                    return NSApp.terminate(nil)
+                }
+                // The .md first: one row in, two out, every other line as it was, and back.
+                if let url = meeting.transcriptURL, let text = try? String(contentsOf: url, encoding: .utf8),
+                   let row = meeting.lines.firstIndex(where: { !$0.isScreenshot && LineSplit.words($0.text).count > 3 }) {
+                    let words = LineSplit.words(meeting.lines[row].text)
+                    var head = meeting.lines[row], tail = head
+                    head.text = words.prefix(2).joined(separator: " ")
+                    tail.text = words.dropFirst(2).joined(separator: " ")
+                    tail.start += 1
+                    let split = MeetingMarkdown.splittingRow(text, at: row, into: [head, tail])
+                    let after = MeetingMarkdown.parse(split).lines
+                    let back = MeetingMarkdown.splittingRow(MeetingMarkdown.splittingRow(split, at: row + 1, into: []), at: row, into: [meeting.lines[row]])
+                    let ok = after.count == meeting.lines.count + 1 && after[row].text == head.text && after[row + 1].text == tail.text
+                        && after[row + 1].start == tail.start && Array(after[(row + 2)...]) == Array(meeting.lines[(row + 1)...])
+                        && back == text
+                    print("split check: the .md \(ok ? "splits and joins back exactly" : "DID NOT split cleanly")")
+                }
+                let lines = meeting.lines.filter { !$0.isScreenshot }
+                let joins = lines.indices.dropLast(2).filter { lines[$0].speaker != lines[$0 + 1].speaker }
+                let step = max(1, joins.count / max(1, pairs))
+                var estimateOff: [Double] = [], heardOff: [Double] = []
+                for at in stride(from: 0, to: joins.count, by: step).map({ joins[$0] }).prefix(pairs) {
+                    let a = lines[at], b = lines[at + 1], next = lines[at + 2].start
+                    let estimate = LineSplit.estimate(start: a.start, next: next, first: a.text, second: b.text)
+                    let started = Date()
+                    let heard = await Task.detached {
+                        await LineSplit.heardStart(audio: audio, start: a.start, next: next, first: a.text, second: b.text)
+                    }.value
+                    estimateOff.append(abs(estimate - b.start))
+                    if let heard { heardOff.append(abs(heard.rounded(.down) - b.start)) }
+                    print(String(
+                        format: "[%@] real %4.0f  estimate %6.1f  heard %@  (%.1f s)  %@",
+                        MeetingNaming.clock(a.start), b.start, estimate,
+                        heard.map { String(format: "%6.1f", $0) } ?? "  none", Date().timeIntervalSince(started),
+                        String(b.text.prefix(40))))
+                }
+                func median(_ values: [Double]) -> Double { values.isEmpty ? .nan : values.sorted()[values.count / 2] }
+                print(String(
+                    format: "split check: %d joins, estimate off by %.1f s (median), heard off by %.1f s in %d of them",
+                    estimateOff.count, median(estimateOff), median(heardOff), heardOff.count))
+                NSApp.terminate(nil)
+            }
+            return true
+        }
         if let index = args.firstIndex(of: "--video-check"), index + 2 < args.count {
             NSApp.setActivationPolicy(.accessory)
             videoCheck(seconds: Double(args[index + 1]) ?? 30, folder: URL(fileURLWithPath: args[index + 2]))

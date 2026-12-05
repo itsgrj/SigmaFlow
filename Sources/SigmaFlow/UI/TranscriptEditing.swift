@@ -1,18 +1,24 @@
+import AppKit
 import SwiftUI
 
 // Changing a meeting's transcript by hand (Gokul, 3 Dec 2026; Paper Explorations, "Meeting
-// transcript: fix words, speakers, summary", picks 1C 2A 3A). A double click opens a line;
-// when what changed was a word, its other places are offered with nothing ticked; a line's
-// speaker is a menu. Every change goes into the .md through `MeetingLibrary.change`.
+// transcript: fix words, speakers, summary", picks 1C 2A 3A, and 3 Split a line). A double
+// click opens a line; when what changed was a word, its other places are offered with
+// nothing ticked; a line's speaker is a menu; Split here over the cursor cuts a line in two.
+// Every change goes into the .md through `MeetingLibrary.change` or `split`.
 
 /// The line being changed, in place, with Cancel and Save under it. Return saves and Esc
-/// cancels; Option-Return is a new line, which the .md writes as a space.
+/// cancels; Option-Return is a new line, which the .md writes as a space. With the cursor put
+/// between two words (a click or the arrows, not typing), Split here floats over it.
 struct LineEditor: View {
     @Binding var draft: String
     let onSave: () -> Void
     let onCancel: () -> Void
+    /// The line cut at the cursor: the words before it and the words after.
+    var onSplit: ((_ first: String, _ second: String) -> Void)?
 
     @FocusState private var isFocused: Bool
+    @State private var caret: CaretTracker.Caret?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: DS.Space.snug) {
@@ -23,6 +29,8 @@ struct LineEditor: View {
                 .focused($isFocused)
                 .onSubmit(onSave)
                 .onExitCommand(perform: onCancel)
+                .background { if onSplit != nil { CaretTracker { caret = $0 } } }
+                .overlay(alignment: .topLeading) { splitHere }
                 .padding(.horizontal, DS.Control.padXQuiet)
                 .padding(.vertical, DS.Material.lineEditorPadY)
                 .background(DS.Color.controlFill, in: RoundedRectangle(cornerRadius: DS.Radius.control))
@@ -37,6 +45,79 @@ struct LineEditor: View {
             .focusEffectDisabled()
         }
         .onAppear { isFocused = true }
+    }
+
+    /// Centred over the cursor, just above its line.
+    @ViewBuilder
+    private var splitHere: some View {
+        if let onSplit, isFocused, let caret, let halves = LineSplit.halves(of: draft, at: caret.offset) {
+            AppButton(title: "Split here", kind: .inverted, icon: "cut", compact: true) {
+                onSplit(halves.first, halves.second)
+            }
+            .shadow(color: DS.Shadow.window.color, radius: DS.Shadow.window.radius, x: DS.Shadow.window.x, y: DS.Shadow.window.y)
+            .fixedSize()
+            .alignmentGuide(.leading) { $0.width / 2 - caret.rect.midX }
+            .alignmentGuide(.top) { $0.height + DS.Space.tight - caret.rect.minY }
+            .focusEffectDisabled()
+        }
+    }
+}
+
+/// Where the cursor is in the text field it sits behind, in that field's own coordinates.
+/// SwiftUI says nothing about a text field's cursor, so this asks the field editor, the
+/// window's first responder while the field is being typed in. A selection, or a cursor that
+/// just moved because something was typed, is no cursor: Split here waits for a click or an
+/// arrow key, so it doesn't follow every letter typed.
+struct CaretTracker: NSViewRepresentable {
+    struct Caret {
+        /// UTF-16, as the field editor counts.
+        var offset: Int
+        var rect: CGRect
+    }
+
+    let onChange: (Caret?) -> Void
+
+    func makeNSView(context: Context) -> TrackingView {
+        let view = TrackingView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: TrackingView, context: Context) { view.onChange = onChange }
+
+    final class TrackingView: NSView {
+        var onChange: (Caret?) -> Void = { _ in }
+        private var observer: NSObjectProtocol?
+        private var lastText: String?
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard window != nil else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSTextView.didChangeSelectionNotification, object: nil, queue: .main
+            ) { [weak self] note in
+                let textView = note.object as? NSTextView
+                MainActor.assumeIsolated { self?.selectionChanged(textView) }
+            }
+        }
+
+        private func selectionChanged(_ textView: NSTextView?) {
+            guard let textView, let window, textView.window === window, window.firstResponder === textView,
+                  bounds.intersects(convert(textView.bounds, from: textView)) else { return }
+            let text = textView.string
+            let typed = lastText.map { $0 != text } ?? false
+            lastText = text
+            let range = textView.selectedRange()
+            guard range.length == 0, !typed else { return onChange(nil) }
+            var actual = NSRange()
+            let onScreen = textView.firstRect(forCharacterRange: range, actualRange: &actual)
+            onChange(Caret(offset: range.location, rect: convert(window.convertFromScreen(onScreen), from: nil)))
+        }
     }
 }
 
