@@ -107,7 +107,13 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   after cleanup is never saved (O1.16); a dictation with nowhere to type (`focus() == .notText`)
   is copied and the overlay says where it is (O1.15). Errors now keep the panel up. Those
   two notices read MIC STOPPED and NOTHING HEARD, not ERROR (`DictationController.notice`),
-  and no message shows the timer or the meter.
+  and no message shows the timer or the meter. **A mic that won't start gets a fresh engine**
+  (5 Dec 2026): `AudioCapture`'s one engine kept the device it built before AirPods
+  reconnected, and every press failed with "avfaudio error 35" until a relaunch. A failed
+  start or reopen now builds a new `AVAudioEngine` and tries once more; failing again reads
+  MIC DIDN'T START (`AudioCapture.StartFailure`). `MeetingRecorder` (meetings and live notes)
+  does the same; notes that can't open their mic say MIC DIDN'T START on the dictation
+  overlay (`showOutsideNotice`, never over a running dictation).
 - **`endDictation` refuses re-entry while `.finishing`.** `.finishing` counts as active; the
   window is seconds wide (batch transcription + up to 4s of LLM cleanup) and a second press
   would paste the same utterance twice.

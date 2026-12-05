@@ -647,6 +647,9 @@ final class DictationController {
                     }
                 }
             } catch {
+                if error is AudioCapture.StartFailure {
+                    self.notice = (error.localizedDescription, "Mic didn\u{2019}t start")
+                }
                 self.fail(error.localizedDescription)
             }
         }
@@ -849,6 +852,16 @@ final class DictationController {
             self.state = .idle
             self.isPreview = false
         }
+    }
+
+    /// A notice from outside dictation (live notes whose microphone wouldn't start), on the
+    /// same overlay. Never over a dictation: while one runs, the message is only logged.
+    func showOutsideNotice(_ message: String, title: String) {
+        guard state == .idle else {
+            Log.app.info("overlay busy, not shown: \(message, privacy: .public)")
+            return
+        }
+        showNotice(message, title: title)
     }
 
     /// A dictation with nowhere to type, copied (O1.15): Autowrite's Copied, the words, and

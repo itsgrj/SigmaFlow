@@ -11,10 +11,14 @@ import Foundation
 ///
 /// Same threading contract as `AudioCapture`: the tap runs on the real-time audio thread,
 /// so the state it touches sits behind `nonisolated(unsafe)` and is only ever mutated there.
+///
+/// Also as in `AudioCapture` (5 Dec 2026): the engine lives as long as its session, so after
+/// AirPods reconnect it can hold a device that is gone and every start fails with CoreAudio
+/// error 35. A failed start or reopen builds a fresh engine and tries once more.
 final class MeetingRecorder: @unchecked Sendable {
     static let sampleRate: Double = 16_000
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private nonisolated(unsafe) var converter: AVAudioConverter?
     private nonisolated(unsafe) var file: AVAudioFile?
     private nonisolated(unsafe) var framesWritten: AVAudioFramePosition = 0
@@ -42,12 +46,43 @@ final class MeetingRecorder: @unchecked Sendable {
     private var configObserver: (any NSObjectProtocol)?
 
     init() {
-        // AirPods connecting mid-meeting stop the engine and post this; without a reopen the
-        // rest of the meeting would be recorded as nothing (as a dictation was, 26 Nov 2026).
+        observeConfiguration()
+    }
+
+    /// AirPods connecting mid-meeting stop the engine and post this; without a reopen the
+    /// rest of the meeting would be recorded as nothing (as a dictation was, 26 Nov 2026).
+    private func observeConfiguration() {
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
         ) { [weak self] _ in
             self?.reopen()
+        }
+    }
+
+    /// Replaces the engine with a new one, built on the devices as they are now.
+    private func rebuildEngine() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        engine = AVAudioEngine()
+        observeConfiguration()
+    }
+
+    /// Opens the microphone; a failure gets one more try on a fresh engine.
+    private func openWithFreshEngineIfNeeded() throws {
+        do {
+            try open()
+        } catch {
+            Log.audio.error("meeting: start failed (\(error.localizedDescription, privacy: .public)), trying a fresh engine")
+            rebuildEngine()
+            do {
+                try open()
+                Log.audio.info("meeting: started on a fresh engine")
+            } catch {
+                Log.audio.error("meeting: fresh engine failed too (\(error.localizedDescription, privacy: .public))")
+                rebuildEngine()
+                throw error
+            }
         }
     }
 
@@ -91,7 +126,15 @@ final class MeetingRecorder: @unchecked Sendable {
         self.inputDeviceUID = inputDeviceUID
         reopens = 0
 
-        try open()
+        do {
+            try openWithFreshEngineIfNeeded()
+        } catch {
+            self.file = nil
+            self.fileURL = nil
+            self.onLevel = nil
+            self.onAudio = nil
+            throw error
+        }
         isRunning = true
     }
 
@@ -112,7 +155,7 @@ final class MeetingRecorder: @unchecked Sendable {
             writeSilence(seconds: gap, to: file)
         }
         do {
-            try open()
+            try openWithFreshEngineIfNeeded()
             Log.audio.info("meeting: microphone reopened after a device change, \(gap, format: .fixed(precision: 2))s filled")
         } catch {
             Log.audio.error("meeting: couldn't reopen the microphone: \(error.localizedDescription)")

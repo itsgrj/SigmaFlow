@@ -239,7 +239,11 @@ final class BrowserRecordings {
             push()
         case "notes.start":
             notes.start(showPanel: false)
-            reply(["ok": notes.isOpen || Permissions.hasMicrophone, "reason": meeting.isRecording ? "meeting" : ""])
+            let micFailed = !notes.isOpen && notes.micFailed
+            reply([
+                "ok": notes.isOpen || (Permissions.hasMicrophone && !micFailed),
+                "reason": meeting.isRecording ? "meeting" : (micFailed ? "mic" : ""),
+            ])
             push()
         case "notes.stop":
             notes.stop()
