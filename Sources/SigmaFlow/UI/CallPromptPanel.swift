@@ -14,6 +14,9 @@ import SwiftUI
 /// button to close the card). A 2 px line along the card's foot runs down over
 /// `DS.Motion.callAnswerWindow`; the pointer on the card holds it, and when it runs out the
 /// card goes and nothing is recorded. The answer is remembered for ⌃⌥M and Record meeting.
+/// A click anywhere else (7 Dec 2026, Paper Explorations, "Call card: ten ways it goes away",
+/// 2) jumps the line to its last `DS.Motion.callHurryWindow` and dims the card; the pointer
+/// back on it holds it at full strength, so a stray click can still be caught.
 /// Either button turns the card into the recording's status row for a moment, then it goes.
 /// The card also goes by itself when the call ends unanswered.
 @MainActor
@@ -111,6 +114,21 @@ final class CallPromptModel {
 
     var isHeld: Bool { runningSince == nil }
 
+    /// A click landed somewhere else; the card is in its last seconds and dimmed.
+    private(set) var isHurried = false
+
+    /// The line to its last `callHurryWindow`, once. Already shorter, it keeps what it has.
+    func hurry() {
+        guard stage == .asking, !isHurried else { return }
+        isHurried = true
+        let now = Date()
+        let elapsed = spent + (runningSince.map { now.timeIntervalSince($0) } ?? 0)
+        let hurried = DS.Motion.callAnswerWindow - DS.Motion.callHurryWindow
+        guard elapsed < hurried else { return }
+        spent = hurried
+        if runningSince != nil { runningSince = now }
+    }
+
     func hold() {
         guard let since = runningSince else { return }
         spent += Date().timeIntervalSince(since)
@@ -135,6 +153,9 @@ final class CallPromptModel {
 final class CallPromptPanel: NSPanel {
     private let model: CallPromptModel
     private var countdown: Task<Void, Never>?
+    /// Clicks in other apps (global) and in SigmaFlow's own other windows (local).
+    private var clickWatchers: [Any] = []
+    private var isPointerOn = false
 
     init(model: CallPromptModel) {
         self.model = model
@@ -155,8 +176,10 @@ final class CallPromptPanel: NSPanel {
         hasShadow = true
         appearance = NSAppearance(named: .darkAqua)
         let hosting = HoverHostingView(rootView: CallPromptView(model: model))
-        hosting.onHoverChange = { [weak model] inside in
+        hosting.onHoverChange = { [weak self, weak model] inside in
+            self?.isPointerOn = inside
             if inside { model?.hold() } else { model?.release() }
+            self?.showHurried()
         }
         GlassCard.install(hosting, in: self)
     }
@@ -191,7 +214,11 @@ final class CallPromptPanel: NSPanel {
             animator().alphaValue = 1
         }
         // A tracking area only reports crossings: a pointer already there holds it now.
-        if frame.contains(NSEvent.mouseLocation) { model.hold() }
+        if frame.contains(NSEvent.mouseLocation) {
+            isPointerOn = true
+            model.hold()
+        }
+        watchClicks()
         countdown = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
@@ -204,7 +231,52 @@ final class CallPromptPanel: NSPanel {
         }
     }
 
+    /// Any click that isn't on this card. A global monitor sees other apps' clicks (no
+    /// Accessibility needed for mouse events) but never SigmaFlow's own, so a local one
+    /// covers the main window and the other panels.
+    private func watchClicks() {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in
+            Task { @MainActor in self?.clickedElsewhere() }
+        }) {
+            clickWatchers.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] event in
+            let window = event.window
+            Task { @MainActor in
+                guard let self, window !== self else { return }
+                self.clickedElsewhere()
+            }
+            return event
+        }) {
+            clickWatchers.append(local)
+        }
+    }
+
+    private func stopWatchingClicks() {
+        clickWatchers.forEach(NSEvent.removeMonitor)
+        clickWatchers = []
+    }
+
+    private func clickedElsewhere() {
+        guard countdown != nil, model.stage == .asking else { return }
+        model.hurry()
+        showHurried()
+    }
+
+    /// Dimmed while hurried and the pointer is away; full strength under the pointer.
+    private func showHurried() {
+        guard countdown != nil else { return }
+        let alpha = model.isHurried && !isPointerOn && model.stage == .asking ? DS.Material.callHurriedAlpha : 1
+        guard alphaValue != alpha else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = DS.Motion.fadeIn
+            animator().alphaValue = alpha
+        }
+    }
+
     func dismiss() {
+        stopWatchingClicks()
         countdown?.cancel()
         countdown = nil
         NSAnimationContext.runAnimationGroup { context in

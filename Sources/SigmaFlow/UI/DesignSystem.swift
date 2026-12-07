@@ -278,6 +278,9 @@ enum DS {
         static let logoSize: CGFloat = 28
         /// The app icon on the card that asks to record a call (docs/mockups/call-card.html, 1H).
         static let callPromptIcon: CGFloat = 38
+        /// The call card after a click somewhere else, while its last seconds run (Paper
+        /// Explorations, "Call card", 2).
+        static let callHurriedAlpha: Double = 0.6
         static let peekWidth: CGFloat = 256
         static let peekHeight: CGFloat = 160
         static let peekGap: CGFloat = 12
@@ -832,6 +835,9 @@ enum DS {
         /// How long the call card waits for With video or Audio only before it goes, and
         /// nothing is recorded (docs/mockups/meeting-video.html, 33).
         static let callAnswerWindow: TimeInterval = 20
+        /// A click anywhere but the call card leaves it this long, so a stray click can still
+        /// be caught by putting the pointer back on it (Paper Explorations, "Call card", 2).
+        static let callHurryWindow: TimeInterval = 3
         /// The one-time "Learn from your fixes in Dia too?" card (browser-extension.html, 02):
         /// how long after the dictation lands it comes, once the overlay has gone, and how long
         /// it stays unanswered.

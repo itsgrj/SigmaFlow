@@ -599,6 +599,12 @@ heard.
   pointer is on the card (`HoverHostingView`, shared with the correction notice); run out, the
   card goes and nothing is recorded. The answer is `Settings.recordVideo`, and ⌃⌥M and Record
   meeting, which have no card, follow it. Audio only until the card is first answered.
+  **A click anywhere else hurries it** (7 Dec 2026, Paper Explorations, "Call card: ten ways it
+  goes away", 2; Gokul: the card sat over the call for 20 s whatever he did): the line jumps to
+  its last `DS.Motion.callHurryWindow` (3 s) and the card dims to `callHurriedAlpha`; the
+  pointer back on it holds it at full strength. Other apps' clicks come from a global
+  `NSEvent` monitor (no Accessibility needed for mouse events), SigmaFlow's own windows from a
+  local one. Still no close button and no Esc.
 - `MeetingVideo` (ScreenCaptureKit) films the call's largest window when `CallWatcher` knows
   the call, followed even when covered, else the screen under the pointer with SigmaFlow's
   windows left out; the window closing mid-call carries on with that screen. The screen's own

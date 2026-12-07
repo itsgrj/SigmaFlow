@@ -183,3 +183,8 @@ Square since 28 Nov 2026.
   Record a call (both list screens), Transcribe a dropped recording (both) and Find a moment.
   The recording row has no lane, as in the app. Live notes in a room and Conversations had no
   call rows.
+- 7 Dec 2026, the call card hurried by a click elsewhere: 10 Overlays has "Overlays / Call
+  prompt / After a click elsewhere" beside Asking, a copy of it with the card ("Call prompt /
+  Hurried") at 60% (`DS.Material.callHurriedAlpha`) and its answer line in its last 3 s
+  (`DS.Motion.callHurryWindow`). Explorations: "Call card: a click elsewhere hurries it" and
+  its Archive page hold the ten directions.
