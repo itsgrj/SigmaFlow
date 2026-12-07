@@ -25,10 +25,14 @@ video or Audio only. SigmaFlow records the meeting on your Mac and writes the tr
 moment it ends. With video, only that tab is filmed, even while you use other tabs.
 
 Records the conversation in the room. Two or three people talking in front of your Mac: start
-it from the toolbar or the side panel, and watch the lines appear as they speak.
+it from the side panel, and watch the lines appear as they speak.
 
 Your recordings in the browser. Meetings, conversations and dictations in a tab of their own:
 search them, open a transcript, play it from any line.
+
+Ask about your meetings. Type a question at the foot of the side panel, like "what did we decide
+about pricing last week?" SigmaFlow answers from your meetings and conversations and lists the
+moments it used. Click one to open the transcript right there.
 
 Fixes typos as you type. Finish a word with a typo and it is fixed before your next letter,
 using your Mac's own spelling and your SigmaFlow dictionary. Press Delete right after to keep
@@ -44,8 +48,11 @@ fits.
 
 Works with SigmaFlow for Mac, free and open source: github.com/itsgrj/SigmaFlow
 
-Switch it off for any site from its toolbar button. It never reads password boxes, and it sends
-nothing over the internet: what it reads goes to SigmaFlow on your Mac.
+Click the toolbar icon to open the side panel. Switch it off for any site from the panel's
+settings. It never reads password boxes, and the extension sends nothing over the internet: what
+it reads goes to SigmaFlow on your Mac. Autowrite and Ask use the AI model you picked in
+SigmaFlow; on your Mac it stays there, and with Claude or OpenRouter it goes to them with your
+own key.
 
 **Category:** Productivity, Tools
 **Language:** English
@@ -59,7 +66,7 @@ nothing over the internet: what it reads goes to SigmaFlow on your Mac.
 
 **Single purpose:**
 Brings the SigmaFlow Mac app into the browser: it records calls and conversations with the app,
-shows the app's recordings, fixes typos as you type, gives the app the text box it just typed
+shows the app's recordings and answers questions about them, fixes typos as you type, gives the app the text box it just typed
 into so it can learn from corrections, and, while the Autowrite key is held, the words of the
 page so it can write replies that fit.
 
@@ -75,11 +82,15 @@ page so it can write replies that fit.
 - `storage`: keeps the list of sites the person switched the extension off for, the sites
   they chose to always record, and the extension's few switches.
 - `tabCapture`: films the call's tab, and only that tab, after the person presses With video
-  in the toolbar button, so the recording shows the meeting even while another tab is in front.
+  in the side panel, so the recording shows the meeting even while another tab is in front.
+- `activeTab`: the click on the toolbar icon that opens the side panel is what lets the
+  extension film that tab, if the person then records the call with video. Nothing else uses it.
 - `offscreen`: the page that turns that tab's picture into video pieces for the SigmaFlow app
   while the call records.
-- `sidePanel`: shows the recording and its lines as they are said, beside the page, and the
-  person's recent recordings.
+- `sidePanel`: opened by the toolbar icon, it holds everything the extension shows: Record
+  this meeting? on a call, recording in the room, the lines as they are said, the person's
+  recent recordings, Ask (questions about their recordings, answered by the app) and the
+  extension's settings.
 - `alarms`: reconnects to the SigmaFlow app if it was quit and opened again.
 - Host permission `<all_urls>`: SigmaFlow types into any website the person uses (mail, chat,
   help desks, documents), so the extension has to be able to read the box it typed into on any
@@ -90,7 +101,7 @@ page so it can write replies that fit.
 **Data usage:** Website content (each word as you finish typing it, with the few words before
 it, for a spelling fix; the text box SigmaFlow typed into; the page's words for Autowrite; the
 picture of a call's tab while the person records it with video; the addresses of open tabs,
-read when a call starts to name its site).
+read when a call starts to name its site; the questions typed into Ask).
 All of it goes only to the SigmaFlow app on the same Mac. Not sold to third parties; not used or transferred for purposes unrelated to the
 single purpose; not used to determine creditworthiness or for lending.
 
