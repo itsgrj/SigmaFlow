@@ -52,7 +52,7 @@ stays frozen as history.
 | Cover | p-1-0 | Name, the version last checked |
 | Read me | p-2-0 | These rules, for whoever opens the file |
 | Tokens | p-3-0 | Colour, Type, Space and shape boards |
-| Icons | p-4-0 | The 44 Carbon icons, 16 px masters |
+| Icons | p-4-0 | The 61 Carbon icons in Resources/Icons, 16 px masters |
 | Imagery | p-5-0 | The painting, app icon, provider marks, book covers |
 | Primitives | p-6-0 | Buttons, inputs, choices, labels, indicators |
 | Patterns | p-7-0 | Page head, cards and rows, list card, empty state |
@@ -113,8 +113,11 @@ Square since 28 Nov 2026.
 - **The sidebar is the rail tint over the painting**, as the renders draw it; in the app it is
   native vibrancy with that tint over it.
 - **A transcript's path bar ends in "…"** where the app trims the recording's name in the
-  middle; Paper can only trim the end. The foot sits below the visible lines on every
-  transcript screen, as it does in the app, so it is only seen in the layer tree.
+  middle; Paper can only trim the end. Since 1.3.8 it sits with Delete in the card's fixed
+  foot, as in the app.
+- **Some text sits 1 to 3 px off the renders**, and the ⌥ chips on style tiles draw about
+  8 px wide: Paper measures Geist Pixel a hair differently and draws ⌥ in a fallback face.
+  The tokens are the code's.
 
 ## Changes since the first build
 
@@ -193,3 +196,30 @@ Square since 28 Nov 2026.
   and the click-elsewhere board's card is "Call prompt / Fading", at 50%, a still from the 3 s
   fade. The Record a call flow's copy follows. Explorations: "Call card: a quieter close icon,
   1C built", the six places and 1A and 1B on the call card Archive page.
+- 8 Dec 2026, the whole file checked against 1.3.10 (renders over the made-up folder, and the
+  code for states the renderer can't reach). The Cover reads Matches 1.3.10 and 71 Version
+  layers say 1.3.10, the Updates card's own version too (the Update available and Ready to
+  relaunch pair stay at 1.3.6 with 1.3.7 waiting, as an example). First open, Models,
+  Dictionary, Snippets, Autowrite and Settings already matched.
+  **Meetings and Conversations** (1.3.7 and 1.3.8): every transcript's header is Summarize
+  (ai-generate) then Ask Claude with Claude's mark (it was Anthropic's, on the list pages' Ask
+  Claude bars too); the bar is the player row (play, sound, time played, track, time left,
+  speed), on Video drawn on the picture with picture in picture and full screen; the lines sit
+  in a clipped Lines frame; the path bar and Delete sit in the card's fixed foot. New screens
+  on 03 Meetings: Transcript / Summary, Editing a line, Change these too, Split here, Changed
+  line (pencil, As heard, Put back, a mark on the track) and Transcribe again asks. Not drawn:
+  the speaker menu (native), Undo right after a change, a summary beside a video. The player's
+  sizes and the summary's 26 px leading are still literal values, like 96 / 44 / 28 before.
+  The four flows that open a transcript (Record a call 4, Transcribe a dropped recording 3,
+  Find a moment 2, Live notes in a room 3) carry the new transcript.
+  **Dictations**: History / Empty says Right ⌘; Deleted counts what is left; Insights' captions
+  are micro in dim, its sentences dim, and an empty Width strip gives the squares their 32 gap.
+  **Styles**: new Custom styles / No styles yet (Add the three starters), what a fresh install
+  shows. **Overlays**: the HUD's MIC DIDN'T START, as an Overlay kit master and a board (it
+  goes through `fail()`, so it stays 3 s, not 4). Not drawn: the overlay a style rewrite
+  borrows.
+  **Icons and colour**: `cut` and `reset` added (61). Masters and every copy now colour icons
+  as the code does: unselected sidebar icons ink-secondary (1,887 paths, and the Window and Nav
+  item masters), tertiary buttons and row Edit / Delete ink-secondary, the search icon dim and
+  its clear icon ink-secondary. The Popup master reads Right Command ⌘ and the Card master's
+  row Dictation key.
