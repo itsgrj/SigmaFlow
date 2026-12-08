@@ -114,7 +114,7 @@ struct SettingsPage: View {
                 settingsToggle($settings.askToRecordCalls)
             }
 
-            CardRow("Microphone", caption: "The mic SigmaFlow listens to. A new one shows up here when you plug it in.") {
+            CardRow("Microphone", caption: "The mic SigmaFlow listens to. Automatic uses your Mac\u{2019}s own mic while AirPods or another Bluetooth headset is connected, so your first words aren\u{2019}t cut off.") {
                 PopupButton(selection: microphoneSelection, options: microphoneOptions)
             }
 
@@ -218,7 +218,7 @@ struct SettingsPage: View {
     private static let refreshTag = "__refresh__"
 
     private var microphoneOptions: [(String, String)] {
-        [("", "System default")] + microphones.map { ($0.id, $0.name) } + [(Self.refreshTag, "Refresh list")]
+        [("", "Automatic")] + microphones.map { ($0.id, $0.name) } + [(Self.refreshTag, "Refresh list")]
     }
 
     private var microphoneSelection: Binding<String> {

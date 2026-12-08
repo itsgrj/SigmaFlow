@@ -114,6 +114,15 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   MIC DIDN'T START (`AudioCapture.StartFailure`). `MeetingRecorder` (meetings and live notes)
   does the same; notes that can't open their mic say MIC DIDN'T START on the dictation
   overlay (`showOutsideNotice`, never over a running dictation).
+  **Automatic skips a Bluetooth mic** (8 Dec 2026): with AirPods as the system input, every
+  press waited 0.5 to 1.4 s for macOS to put them in call mode while coreaudiod sent silence,
+  and short holds read NOTHING HEARD. The Microphone setting's first item is now Automatic:
+  `MicrophoneDevices.captureUID` picks the Mac's own mic while the system input is Bluetooth,
+  at every open, for dictation, meetings and notes; a mic picked by name always wins. Every
+  dictation logs at notice level what the mic sent (`AudioCapture.Report`: device, peak,
+  average, first sound). 3 s of exact digital silence (under -100 dBFS, which no real mic
+  sends) rebuilds the capture on a fresh engine once, 15 s in a meeting; a run that was all
+  digital silence reads MIC SENT NOTHING, not NOTHING HEARD.
 - **`endDictation` refuses re-entry while `.finishing`.** `.finishing` counts as active; the
   window is seconds wide (batch transcription + up to 4s of LLM cleanup) and a second press
   would paste the same utterance twice.

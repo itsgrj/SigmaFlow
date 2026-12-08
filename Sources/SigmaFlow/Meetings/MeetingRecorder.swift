@@ -15,6 +15,11 @@ import Foundation
 /// Also as in `AudioCapture` (5 Dec 2026): the engine lives as long as its session, so after
 /// AirPods reconnect it can hold a device that is gone and every start fails with CoreAudio
 /// error 35. A failed start or reopen builds a fresh engine and tries once more.
+///
+/// **Digital silence rebuilds the capture** (8 Dec 2026). On 30 Nov 2026 a voice filter macOS
+/// attached to the mic sent -120 dB from 22 minutes into a meeting, and the remaining 70
+/// minutes were lost. `silenceLimit` of exact digital silence (no real mic sends it) builds a
+/// fresh engine, and the microphone follows `MicrophoneDevices.captureUID` like dictation.
 final class MeetingRecorder: @unchecked Sendable {
     static let sampleRate: Double = 16_000
 
@@ -44,6 +49,11 @@ final class MeetingRecorder: @unchecked Sendable {
     /// Silence written for a gap is capped, so a wrong clock can't write an hour of zeros.
     private static let longestGap: TimeInterval = 60
     private var configObserver: (any NSObjectProtocol)?
+    /// Seconds of digital silence in a row, on the audio thread.
+    private nonisolated(unsafe) var silentRun: Double = 0
+    /// A rebuild has been asked for and not yet run; the audio thread asks once.
+    private nonisolated(unsafe) var silenceRebuildAsked = false
+    private static let silenceLimit: Double = 15
 
     init() {
         observeConfiguration()
@@ -141,15 +151,19 @@ final class MeetingRecorder: @unchecked Sendable {
     /// Opens the microphone again after a device change, and fills the time it was gone with
     /// silence, so the file keeps the meeting's clock: photo, screenshot and video times are
     /// all read against it.
-    private func reopen() {
+    private func reopen(fresh: Bool = false) {
         guard isRunning, let file else { return }
         guard reopens < Self.reopenLimit else {
             Log.audio.error("meeting: not reopening the microphone again")
             return
         }
         reopens += 1
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        if fresh {
+            rebuildEngine()
+        } else {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
         let gap = min(Date().timeIntervalSince(lastAudioAt), Self.longestGap)
         if !isPaused, gap > 0.05, lastAudioAt != .distantPast {
             writeSilence(seconds: gap, to: file)
@@ -174,8 +188,12 @@ final class MeetingRecorder: @unchecked Sendable {
 
     private func open() throws {
         let input = engine.inputNode
-        if let inputDeviceUID {
-            if var deviceID = MicrophoneDevices.audioDeviceID(forUID: inputDeviceUID),
+        // The tap is off while this runs, so the audio thread's counters are safe to reset.
+        silentRun = 0
+        silenceRebuildAsked = false
+        Log.audio.notice("meeting: recording from \(MicrophoneDevices.describeCapture(chosen: self.inputDeviceUID), privacy: .public)")
+        if let captureUID = MicrophoneDevices.captureUID(chosen: inputDeviceUID) {
+            if var deviceID = MicrophoneDevices.audioDeviceID(forUID: captureUID),
                let unit = input.audioUnit {
                 let status = AudioUnitSetProperty(
                     unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
@@ -238,6 +256,8 @@ final class MeetingRecorder: @unchecked Sendable {
             onLevel?(0)
             return
         }
+        // Measured before muting: muted zeros are SigmaFlow's own, not a silent mic.
+        watchForSilence(buffer)
         if isMuted, let channel = buffer.floatChannelData {
             for index in 0..<Int(buffer.format.channelCount) {
                 channel[index].update(repeating: 0, count: Int(buffer.frameLength))
@@ -274,6 +294,26 @@ final class MeetingRecorder: @unchecked Sendable {
         }
         guard status != .error, converted.frameLength > 0 else { return }
         write(converted, to: file)
+    }
+
+    /// Counts unbroken digital silence and, past `silenceLimit`, asks the main thread once for
+    /// a fresh engine. The engine can only be rebuilt there, with the tap removed.
+    private func watchForSilence(_ buffer: AVAudioPCMBuffer) {
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+        var peak: Float = 0
+        for i in 0..<Int(buffer.frameLength) { peak = max(peak, abs(channel[i])) }
+        guard peak < AudioCapture.digitalSilence else {
+            silentRun = 0
+            return
+        }
+        silentRun += Double(buffer.frameLength) / buffer.format.sampleRate
+        guard silentRun >= Self.silenceLimit, !silenceRebuildAsked else { return }
+        silenceRebuildAsked = true
+        let seconds = Int(silentRun)
+        DispatchQueue.main.async { [weak self] in
+            Log.audio.notice("meeting: only digital silence for \(seconds, privacy: .public) s, rebuilding the microphone")
+            self?.reopen(fresh: true)
+        }
     }
 
     private func write(_ buffer: AVAudioPCMBuffer, to file: AVAudioFile) {

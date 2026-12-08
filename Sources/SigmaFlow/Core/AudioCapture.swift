@@ -20,6 +20,11 @@ import Synchronization
 /// every press after that failed in `engine.start()` with CoreAudio error 35, and the overlay
 /// showed "com.apple.coreaudio.avfaudio error 35" until SigmaFlow was restarted. A failed start
 /// now throws the engine away, builds a fresh one on the current devices and tries once more.
+///
+/// **What the microphone sent is measured** (8 Dec 2026). Every run keeps its peak, its
+/// average level and how long it ran as exact digital silence, so `report` can tell a mic that
+/// sent nothing (a muted filter, AirPods mid-switch) from a person who said nothing, and the
+/// log says which. Real microphones never reach -100 dBFS: a quiet room sits near -70.
 final class AudioCapture: @unchecked Sendable {
     private var engine = AVAudioEngine()
     private nonisolated(unsafe) var converter: AVAudioConverter?
@@ -32,6 +37,8 @@ final class AudioCapture: @unchecked Sendable {
     private static let reopenLimit = 8
     /// When the last buffer arrived from the microphone (or the capture opened).
     private let lastAudio = Mutex(Date.distantPast)
+    /// What the microphone sent this run. Written on the audio thread, read on the main one.
+    private let stats = Mutex(Stats())
     private var configObserver: (any NSObjectProtocol)?
 
     /// Called on the audio thread with each converted buffer.
@@ -45,6 +52,61 @@ final class AudioCapture: @unchecked Sendable {
         var errorDescription: String? {
             "The microphone didn\u{2019}t start. Hold the key again, or choose another microphone in Settings."
         }
+    }
+
+    /// Below this a buffer's loudest sample counts as digital silence: -100 dBFS.
+    static let digitalSilence: Float = 1e-5
+
+    private struct Stats {
+        var openedAt = Date()
+        var seconds: Double = 0
+        var sumSquares: Double = 0
+        var samples: Double = 0
+        var peak: Float = 0
+        /// Seconds of digital silence since the last buffer with any sound in it (or the open).
+        var silentRun: Double = 0
+        /// Seconds from the open to the first buffer with sound in it.
+        var firstSound: Double?
+    }
+
+    /// One run's audio, as the microphone delivered it (before conversion).
+    struct Report: Sendable {
+        let microphone: String
+        let seconds: Double
+        let peakDB: Double
+        let averageDB: Double
+        let firstSound: Double?
+        /// The whole run was digital silence: the mic sent nothing, not quiet.
+        var allSilent: Bool { seconds > 0.3 && firstSound == nil }
+
+        var logLine: String {
+            let first = firstSound.map { String(format: "%.2f s", $0) } ?? "never"
+            return String(
+                format: "mic %@: %.1f s, peak %.0f dB, average %.0f dB, first sound at %@%@",
+                microphone, seconds, peakDB, averageDB, first, allSilent ? ", ALL DIGITAL SILENCE" : ""
+            )
+        }
+    }
+
+    /// The microphone this run is recording from, named for the log.
+    private var microphoneName = ""
+
+    /// This run so far. Ask before `stop()`, or after it: the numbers stay until the next start.
+    var report: Report {
+        let now = stats.withLock { $0 }
+        let mean = now.samples > 0 ? now.sumSquares / now.samples : 0
+        return Report(
+            microphone: microphoneName,
+            seconds: now.seconds,
+            peakDB: 20 * log10(max(Double(now.peak), 1e-7)),
+            averageDB: 10 * log10(max(mean, 1e-14)),
+            firstSound: now.firstSound
+        )
+    }
+
+    /// Seconds of unbroken digital silence up to now, from the open or the last sound.
+    var digitalSilenceSeconds: TimeInterval {
+        stats.withLock { $0.silentRun }
     }
 
     init() {
@@ -109,6 +171,7 @@ final class AudioCapture: @unchecked Sendable {
         self.outputFormat = outputFormat
         self.inputDeviceUID = inputDeviceUID
         reopens = 0
+        stats.withLock { $0 = Stats() }
 
         try openWithFreshEngineIfNeeded(outputFormat: outputFormat)
         isRunning = true
@@ -116,18 +179,25 @@ final class AudioCapture: @unchecked Sendable {
 
     /// Stops and opens the microphone again, keeping the run's callbacks. Called on a device
     /// change, and by the controller when no audio has arrived for a while.
-    func reopen(reason: String) {
+    /// `fresh` builds a new engine first: a voice filter macOS attached to the old one can go
+    /// on sending silence (30 Nov 2026) until the app's audio is set up from scratch.
+    func reopen(reason: String, fresh: Bool = false) {
         guard isRunning, let outputFormat else { return }
         guard reopens < Self.reopenLimit else {
             Log.audio.error("capture: not reopening again (\(reason, privacy: .public))")
             return
         }
         reopens += 1
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        if fresh {
+            rebuildEngine()
+        } else {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        stats.withLock { $0.silentRun = 0 }
         do {
             try openWithFreshEngineIfNeeded(outputFormat: outputFormat)
-            Log.audio.info("capture reopened: \(reason, privacy: .public)")
+            Log.audio.notice("capture reopened: \(reason, privacy: .public)")
         } catch {
             Log.audio.error("capture: couldn't reopen (\(reason, privacy: .public)): \(error.localizedDescription)")
         }
@@ -140,9 +210,11 @@ final class AudioCapture: @unchecked Sendable {
 
         // Point the input node at the chosen microphone before reading its format —
         // switching devices changes the native sample rate. A missing device (unplugged
-        // since it was picked) falls back to the system default rather than failing.
-        if let inputDeviceUID {
-            if var deviceID = MicrophoneDevices.audioDeviceID(forUID: inputDeviceUID),
+        // since it was picked) falls back to Automatic rather than failing. Asked at every
+        // open, so AirPods connecting mid-run still leave the Mac's own mic in use.
+        microphoneName = MicrophoneDevices.describeCapture(chosen: inputDeviceUID)
+        if let captureUID = MicrophoneDevices.captureUID(chosen: inputDeviceUID) {
+            if var deviceID = MicrophoneDevices.audioDeviceID(forUID: captureUID),
                let unit = input.audioUnit {
                 let status = AudioUnitSetProperty(
                     unit,
@@ -198,6 +270,7 @@ final class AudioCapture: @unchecked Sendable {
 
     private func handle(_ buffer: AVAudioPCMBuffer) {
         lastAudio.withLock { $0 = Date() }
+        measure(buffer)
         onLevel?(Self.rms(of: buffer))
 
         guard let outputFormat else { return }
@@ -235,6 +308,34 @@ final class AudioCapture: @unchecked Sendable {
         }
         guard status != .error, converted.frameLength > 0 else { return }
         onBuffer?(AudioChunk(buffer: converted))
+    }
+
+    /// Adds one buffer to the run's numbers: peak, energy, and how long it has been silent.
+    private func measure(_ buffer: AVAudioPCMBuffer) {
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+        let count = Int(buffer.frameLength)
+        var peak: Float = 0
+        var sum: Double = 0
+        for i in 0..<count {
+            let sample = channel[i]
+            peak = max(peak, abs(sample))
+            sum += Double(sample * sample)
+        }
+        let seconds = Double(count) / buffer.format.sampleRate
+        stats.withLock { stats in
+            stats.seconds += seconds
+            stats.sumSquares += sum
+            stats.samples += Double(count)
+            stats.peak = max(stats.peak, peak)
+            if peak < Self.digitalSilence {
+                stats.silentRun += seconds
+            } else {
+                stats.silentRun = 0
+                if stats.firstSound == nil {
+                    stats.firstSound = Date().timeIntervalSince(stats.openedAt)
+                }
+            }
+        }
     }
 
     /// Deep-copies a tap buffer into storage we own.

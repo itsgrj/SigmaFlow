@@ -194,6 +194,10 @@ final class DictationController {
     /// Buffers arrive every few tens of milliseconds even in silence, so this long without one
     /// means the capture has stopped, not that the user went quiet.
     private static let micQuietLimit: TimeInterval = 2
+    /// This long of exact digital silence while the mic is open rebuilds the capture once: no
+    /// real microphone sends it (8 Dec 2026). Longer than the 1.4 s AirPods take to start
+    /// sending, for someone who picked them in Settings.
+    private static let micSilenceLimit: TimeInterval = 3
     /// A hold this long or longer that comes out empty says so (O1.16); shorter ones were
     /// probably a slip of the key and end quietly.
     private static let emptyNoticeMinimum: TimeInterval = 2
@@ -677,6 +681,10 @@ final class DictationController {
         state = .finishing
         isLatched = false
         capture.stop()
+        // Kept by the system log, so the next NOTHING HEARD can be told apart at a glance: a
+        // mic that sent nothing, one that started late, or a person who said nothing.
+        let micReport = capture.report
+        Log.audio.notice("\(micReport.logLine, privacy: .public)")
         MediaPauser.shared.recordingEnded()
         level = 0
         releasedAt = Date()
@@ -719,7 +727,7 @@ final class DictationController {
             let raw = transcript
             guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 dropWriting()
-                landedEmpty(audioSeconds: audioSeconds, stoppedByMic: stoppedByMic)
+                landedEmpty(audioSeconds: audioSeconds, stoppedByMic: stoppedByMic, micSilent: micReport.allSilent)
                 return
             }
 
@@ -762,7 +770,7 @@ final class DictationController {
             // blank row in Dictations helps nobody. Checked here, after every pass, not only
             // on what the engine heard.
             guard !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                landedEmpty(audioSeconds: audioSeconds, stoppedByMic: stoppedByMic)
+                landedEmpty(audioSeconds: audioSeconds, stoppedByMic: stoppedByMic, micSilent: micReport.allSilent)
                 return
             }
 
@@ -825,12 +833,20 @@ final class DictationController {
 
     /// A run that came out with nothing to type: no blank row is saved. A hold long enough
     /// to have been meant says why (O1.16, O1.17); a slip of the key ends quietly.
-    private func landedEmpty(audioSeconds: TimeInterval, stoppedByMic: Bool) {
+    ///
+    /// A mic that sent only digital silence says that, never NOTHING HEARD: the person spoke,
+    /// the microphone didn't pass it on (8 Dec 2026).
+    private func landedEmpty(audioSeconds: TimeInterval, stoppedByMic: Bool, micSilent: Bool) {
         transcript = ""
         holdStarted = nil
         releasedAt = nil
         if stoppedByMic {
             showNotice("The microphone stopped, so nothing was typed. Say it again.", title: "Mic stopped")
+        } else if micSilent, audioSeconds >= Self.emptyNoticeMinimum {
+            showNotice(
+                "Your microphone sent only silence, so nothing was typed. Hold the key again, or choose another microphone in Settings.",
+                title: "Mic sent nothing"
+            )
         } else if audioSeconds >= Self.emptyNoticeMinimum {
             showNotice("SigmaFlow didn\u{2019}t hear any words, so nothing was typed.", title: "Nothing heard")
         } else {
@@ -882,14 +898,23 @@ final class DictationController {
     /// Checks the microphone twice a second while it is open. Audio stopped arriving: open it
     /// again once (a device change the system never announced); still nothing: end the run
     /// as if the key came up, so what was heard is typed and saved, and say why.
+    /// Audio arriving as exact digital silence for `micSilenceLimit`: rebuild the capture once
+    /// (30 Nov 2026, a voice filter macOS attached sent -120 dB until a relaunch).
     private func watchMicrophone(generation: Int) {
         micWatchTask?.cancel()
         micWatchTask = Task { @MainActor [weak self] in
             var reopened = false
+            var rebuiltForSilence = false
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, !Task.isCancelled, self.runGeneration == generation,
                       self.state == .listening else { return }
+                let silent = self.capture.digitalSilenceSeconds
+                if !rebuiltForSilence, silent >= Self.micSilenceLimit {
+                    rebuiltForSilence = true
+                    self.capture.reopen(reason: "only digital silence for \(Int(silent)) s", fresh: true)
+                    continue
+                }
                 let quiet = self.capture.secondsSinceAudio
                 if quiet < Self.micQuietLimit {
                     if quiet < 1 { reopened = false }
