@@ -223,3 +223,8 @@ Square since 28 Nov 2026.
   item masters), tertiary buttons and row Edit / Delete ink-secondary, the search icon dim and
   its clear icon ink-secondary. The Popup master reads Right Command ⌘ and the Card master's
   row Dictation key.
+- 8 Dec 2026 (1.3.11), the mic fixes: Settings / Dictation (Default and Full length) shows the
+  Microphone popup as Automatic and its new caption (the Mac's own mic while AirPods or another
+  Bluetooth headset is connected). 10 Overlays has "Overlays / HUD / Mic sent nothing" at the end
+  of the mic row, a copy of No words heard with its own words; no new master, since it is the
+  same HUD. The Cover, every sidebar and the Updates card read 1.3.11.
