@@ -207,8 +207,7 @@ Square since 28 Nov 2026.
   speed), on Video drawn on the picture with picture in picture and full screen; the lines sit
   in a clipped Lines frame; the path bar and Delete sit in the card's fixed foot. New screens
   on 03 Meetings: Transcript / Summary, Editing a line, Change these too, Split here, Changed
-  line (pencil, As heard, Put back, a mark on the track) and Transcribe again asks. Not drawn:
-  the speaker menu (native), Undo right after a change, a summary beside a video. The player's
+  line (pencil, As heard, Put back, a mark on the track) and Transcribe again asks. The player's
   sizes and the summary's 26 px leading are still literal values, like 96 / 44 / 28 before.
   The four flows that open a transcript (Record a call 4, Transcribe a dropped recording 3,
   Find a moment 2, Live notes in a room 3) carry the new transcript.
@@ -216,8 +215,7 @@ Square since 28 Nov 2026.
   are micro in dim, its sentences dim, and an empty Width strip gives the squares their 32 gap.
   **Styles**: new Custom styles / No styles yet (Add the three starters), what a fresh install
   shows. **Overlays**: the HUD's MIC DIDN'T START, as an Overlay kit master and a board (it
-  goes through `fail()`, so it stays 3 s, not 4). Not drawn: the overlay a style rewrite
-  borrows.
+  goes through `fail()`, so it stays 3 s, not 4).
   **Icons and colour**: `cut` and `reset` added (61). Masters and every copy now colour icons
   as the code does: unselected sidebar icons ink-secondary (1,887 paths, and the Window and Nav
   item masters), tertiary buttons and row Edit / Delete ink-secondary, the search icon dim and
@@ -228,3 +226,17 @@ Square since 28 Nov 2026.
   Bluetooth headset is connected). 10 Overlays has "Overlays / HUD / Mic sent nothing" at the end
   of the mic row, a copy of No words heard with its own words; no new master, since it is the
   same HUD. The Cover, every sidebar and the Updates card read 1.3.11.
+- 8 Dec 2026, the states that shipped but were never drawn, built from the code (the renderer
+  can't reach any of them). 03 Meetings: Transcript / Speaker menu (the line's speaker as the
+  menu button, a native dark menu of the meeting's speakers with a check, a separator, New
+  speaker; the menu's values are literal, `DS` has none for system controls), Undo after a
+  change (a compact secondary Undo beside the pencil, held `DS.Motion.undoHold`), and Summary
+  beside a video (Transcript and Summary tabs over the column beside the video, Write again and
+  one Copy icon, no foot while the summary shows). Overlay kit: HUD / Style rewrite / Rewriting
+  (the busy glyph, the style's name in place of REC, Rewriting, no timer or meter, until the
+  rewrite is pasted) and Couldn't rewrite (the reason, held 4 s); 10 Overlays: HUD / Style
+  rewriting and Couldn't rewrite over a made-up Mail draft (the selection is blue-700 at 45%, a
+  stand-in for the system's). 05 Dictionary: List / Editing a word; 06 Snippets: List / Editing
+  a snippet (the row filled into the editor, Save in place of Add; the row in the list is drawn
+  unchanged, as the code leaves it). 00 First open: Permissions / Microphone refused (Open
+  Settings on the microphone; only it can be refused).
