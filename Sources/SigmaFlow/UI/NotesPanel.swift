@@ -32,7 +32,7 @@ final class NotesPanel: NSPanel {
         hasShadow = true
         appearance = NSAppearance(named: .darkAqua)
         acceptsMouseMovedEvents = true
-        Self.letCursorChangeFromBehind()
+        BackgroundCursor.allow()
         let view = NotesView(
             session: session,
             onMove: { [weak self] phase in self?.drag(phase, resizing: false) },
@@ -70,19 +70,6 @@ final class NotesPanel: NSPanel {
         } completionHandler: { [weak self] in
             Task { @MainActor in self?.orderOut(nil) }
         }
-    }
-
-    /// macOS ignores a cursor change from an app that isn't in front, and SigmaFlow never
-    /// is while the card floats over someone's work: tested 16 Oct 2026, `NSCursor.set()`
-    /// from behind did nothing. This switch on our own window-server connection lets it
-    /// through. It is private (SkyLight); without it the card works, the cursor just
-    /// doesn't change.
-    private static var cursorSwitchOn = false
-    private static func letCursorChangeFromBehind() {
-        guard !cursorSwitchOn else { return }
-        cursorSwitchOn = true
-        let connection = _CGSDefaultConnection()
-        _ = CGSSetConnectionProperty(connection, connection, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
     }
 
     enum DragPhase { case changed, ended }
@@ -339,6 +326,22 @@ private struct WordBlocks: View {
         }
         .animation(.easeOut(duration: DS.Motion.wordFlow), value: count)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// macOS ignores a cursor change from an app that isn't in front, and SigmaFlow never is
+/// while the notes card or the call card floats over someone's work: tested 16 Oct 2026,
+/// `NSCursor.set()` from behind did nothing. This switch on our own window-server connection
+/// lets it through. It is private (SkyLight); without it the cards work, the cursor just
+/// doesn't change.
+@MainActor
+enum BackgroundCursor {
+    private static var isOn = false
+    static func allow() {
+        guard !isOn else { return }
+        isOn = true
+        let connection = _CGSDefaultConnection()
+        _ = CGSSetConnectionProperty(connection, connection, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
     }
 }
 

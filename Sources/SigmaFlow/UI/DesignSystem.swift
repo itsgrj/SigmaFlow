@@ -278,9 +278,9 @@ enum DS {
         static let logoSize: CGFloat = 28
         /// The app icon on the card that asks to record a call (docs/mockups/call-card.html, 1H).
         static let callPromptIcon: CGFloat = 38
-        /// The call card after a click somewhere else, while its last seconds run (Paper
-        /// Explorations, "Call card", 2).
-        static let callHurriedAlpha: Double = 0.6
+        /// The call card's quiet close chip, half outside its top right corner, shown only under
+        /// the pointer (Paper Explorations, "Call card: a quieter close icon", 1C).
+        static let callCloseSize: CGFloat = 22
         static let peekWidth: CGFloat = 256
         static let peekHeight: CGFloat = 160
         static let peekGap: CGFloat = 12

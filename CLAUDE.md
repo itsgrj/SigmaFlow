@@ -541,7 +541,8 @@ picks A A A B):
   and Dia (`company.thebrowser.browser.helper`, lowercase b) never asked once. A call ends
   when its app has let go of the mic for 5 s. `CallPrompter` shows `CallPromptPanel` above
   the Dock: SigmaFlow's icon, "Record this meeting?", With video / Audio only (no Not now
-  since 5 Nov 2026; it goes unanswered after 20 s, see Video below). It stops a
+  since 5 Nov 2026; a close icon under the pointer since 8 Dec; it goes unanswered after
+  20 s, see Video below). It stops a
   recording it started when that call ends; a recording started by hand never auto-stops.
   `Settings.askToRecordCalls`, on by default, on the Dictation tab.
 - **A call recording says where the call was** (4 Nov 2026, Gokul: a Cliq call and a
@@ -594,17 +595,30 @@ picks A A A B):
 heard.
 
 - **Asked on the call card, and nowhere else.** Its two buttons are the answer, With video and
-  Audio only (called Sound only until 30 Nov 2026); there is no Not now (Gokul: two choices, never a third button to close it). A
-  2 px line along its foot runs down over `DS.Motion.callAnswerWindow` (20 s), held while the
-  pointer is on the card (`HoverHostingView`, shared with the correction notice); run out, the
-  card goes and nothing is recorded. The answer is `Settings.recordVideo`, and ⌃⌥M and Record
-  meeting, which have no card, follow it. Audio only until the card is first answered.
-  **A click anywhere else hurries it** (7 Dec 2026, Paper Explorations, "Call card: ten ways it
-  goes away", 2; Gokul: the card sat over the call for 20 s whatever he did): the line jumps to
-  its last `DS.Motion.callHurryWindow` (3 s) and the card dims to `callHurriedAlpha`; the
-  pointer back on it holds it at full strength. Other apps' clicks come from a global
-  `NSEvent` monitor (no Accessibility needed for mouse events), SigmaFlow's own windows from a
-  local one. Still no close button and no Esc.
+  Audio only (called Sound only until 30 Nov 2026); there is no Not now. Unanswered, the card
+  waits `DS.Motion.callAnswerWindow` (20 s), held while the pointer is on the card
+  (`HoverHostingView`, shared with the correction notice), and goes; nothing is recorded. The
+  answer is `Settings.recordVideo`, and ⌃⌥M and Record meeting, which have no card, follow it.
+  Audio only until the card is first answered.
+  **The fade is the only sign of time** (8 Dec 2026, Gokul; the 2 px line along the foot is
+  gone): the card fades evenly from full strength to nothing over its last
+  `DS.Motion.callHurryWindow` (3 s). **A click anywhere else starts that fade at once** (7 Dec
+  2026, Paper Explorations, "Call card: ten ways it goes away", 2; Gokul: the card sat over the
+  call for 20 s whatever he did). The pointer back on it brings it to full strength and holds
+  it; leaving fades it again over what is left. Other apps' clicks come from a global `NSEvent`
+  monitor (no Accessibility needed for mouse events), SigmaFlow's own windows from a local one.
+  **A quiet close chip shows only while the pointer is on the card** (8 Dec 2026, Gokul,
+  reversing his own "never a third button to close it" of 5 Nov; Paper Explorations, "Call
+  card: a quieter close icon", 1C, picked from six places and three weights): 22 px, the
+  card's own glass, a grey cross, centred on the card's top right corner, half outside it.
+  Closing records nothing. The card's glass is its whole window, so the chip is a child window
+  (`CallCloseChip`) pinned to that corner; crossing between the two windows is an exit and an
+  entry, so "pointer on the card" is read from the pointer's place once both have reported
+  (`pointerMoved`), and a hidden chip ignores the mouse. Gokul's ask with it: the close must
+  not look like the answer, so the two answers (`CallAnswerButton`) are 36 tall, share the row
+  to the card's right edge and are a shade brighter (`selectedFill`, `borderStrong`). Every
+  clickable part shows a hand through `PointerArea` and `BackgroundCursor` (NotesPanel.swift),
+  since SigmaFlow is behind the call and SwiftUI's hover never fires there. Still no Esc.
 - `MeetingVideo` (ScreenCaptureKit) films the call's largest window when `CallWatcher` knows
   the call, followed even when covered, else the screen under the pointer with SigmaFlow's
   windows left out; the window closing mid-call carries on with that screen. The screen's own
