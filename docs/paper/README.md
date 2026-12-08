@@ -184,7 +184,12 @@ Square since 28 Nov 2026.
   The recording row has no lane, as in the app. Live notes in a room and Conversations had no
   call rows.
 - 7 Dec 2026, the call card hurried by a click elsewhere: 10 Overlays has "Overlays / Call
-  prompt / After a click elsewhere" beside Asking, a copy of it with the card ("Call prompt /
-  Hurried") at 60% and its answer line in its last 3 s (`DS.Motion.callHurryWindow`): a
-  still from the fade, which since 8 Dec 2026 runs from full to nothing over those 3 s. Explorations: "Call card: a click elsewhere hurries it" and
-  its Archive page hold the ten directions.
+  prompt / After a click elsewhere" beside Asking. Explorations: "Call card: a click elsewhere
+  hurries it" and its Archive page hold the ten directions.
+- 8 Dec 2026 (1.3.10), the call card as built: no answer line; the answers 36 tall, sharing the
+  row, `--color-selected-fill` and `--color-border-strong`. The Overlay kit has a new master
+  "Call prompt / Pointer on" with the quiet close chip half outside the top right corner (22 px,
+  `DS.Material.callCloseSize`); 10 Overlays has "Overlays / Call prompt / Pointer on the card",
+  and the click-elsewhere board's card is "Call prompt / Fading", at 50%, a still from the 3 s
+  fade. The Record a call flow's copy follows. Explorations: "Call card: a quieter close icon,
+  1C built", the six places and 1A and 1B on the call card Archive page.
