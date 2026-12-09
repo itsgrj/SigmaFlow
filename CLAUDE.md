@@ -1200,7 +1200,12 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
     joins at an offset. Always record starts sound only (no click, no tab capture).
   - **Live lines for a meeting** are two `NotesTranscriber`s, the mic and the call tap
     (`SystemAudioTap` now has `onAudio` and `isPaused`), merged by time; only for a meeting
-    started from the browser (`live: true`). `MeetingSession.togglePause` pauses both files and
+    started from the browser (`live: true`). Each side numbers its lines from 0, so the merge
+    gives them their own ids (mic even, call odd, `MeetingSession.numbered`): sharing ids, the
+    side panel drew two lines in one row, which flickered and lost lines (9 Dec 2026). A mic
+    line that mostly repeats the call side's words at that moment is echo and is left out of the
+    live view (`isEcho`, 60% of its words); Stop's `withoutEcho` still does the saved transcript.
+    `MeetingSession.togglePause` pauses both files and
     the film. A conversation started from the browser runs without the desktop card
     (`NotesSession.start(showPanel: false)`).
   - **Calls:** with an extension connected, `CallPrompter` first asks it `call.which`: Always

@@ -246,10 +246,53 @@ final class MeetingSession {
         return LiveSide(transcriber: transcriber, feed: feed, drain: drain)
     }
 
+    /// Each side numbers its lines from 0, so the merged list gives every line an id of its
+    /// own (mic even, call odd). With the two sides sharing ids, the side panel drew mic line 7
+    /// and call line 7 into one row: one of them vanished, and the row's words flipped between
+    /// the two texts on every update, its tail fading out and in (9 Dec 2026, Gokul's videos).
     private func showLive(_ lines: [NoteLine], side: Int, generation: Int) {
         guard generation == liveGeneration, isRecording else { return }
         liveBySide[side] = lines
-        liveLines = liveBySide.values.flatMap { $0 }.sorted { $0.start < $1.start }
+        let call = liveBySide[1] ?? []
+        let mine = (liveBySide[0] ?? []).filter { !Self.isEcho($0, of: call) }
+        liveLines = (mine.map { Self.numbered($0, side: 0) } + call.map { Self.numbered($0, side: 1) })
+            .sorted { $0.start < $1.start }
+    }
+
+    private static func numbered(_ line: NoteLine, side: Int) -> NoteLine {
+        NoteLine(id: line.id * 2 + side, start: line.start, text: line.text,
+                 language: line.language, length: line.length, landed: line.landed)
+    }
+
+    /// Without headphones the mic hears the call through the speakers, and its live lines
+    /// repeat the call's a second time. A mic line whose words were mostly said on the call side
+    /// at the same time is that echo, and the live view leaves it out. Line by line, since live
+    /// lines carry no word times; the saved transcript removes echo word by word at Stop
+    /// (`MeetingProcessor.withoutEcho`), so a line of the user's own that this drops is only
+    /// missing from the draft.
+    private static func isEcho(_ line: NoteLine, of call: [NoteLine]) -> Bool {
+        let words = echoWords(line.text)
+        guard !words.isEmpty else { return false }
+        let end = line.start + line.length
+        var heard = Set<String>()
+        for other in call
+        where other.start - echoSlack <= end && line.start <= other.start + other.length + echoSlack {
+            heard.formUnion(echoWords(other.text))
+        }
+        guard !heard.isEmpty else { return false }
+        return Double(words.filter(heard.contains).count) >= Double(words.count) * echoShare
+    }
+
+    /// How far apart in time the two sides may hear the same words, and how much of a mic line
+    /// the call side must share for it to be an echo. In Gokul's 9 Dec videos the repeated
+    /// lines shared 70 to 86% of their words with their twin. A first guess; tune it on a call.
+    private static let echoSlack = 1.5
+    private static let echoShare = 0.6
+
+    private static func echoWords(_ text: String) -> [String] {
+        text.lowercased().split(whereSeparator: \.isWhitespace)
+            .map { String($0.filter { $0.isLetter || $0.isNumber }) }
+            .filter { !$0.isEmpty }
     }
 
     /// The browser extension's Pause: both sides stop writing, so the file, the film and the
