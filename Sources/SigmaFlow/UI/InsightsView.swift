@@ -70,10 +70,10 @@ private struct TodayCard: View {
         VStack(alignment: .leading, spacing: DS.Space.snug) {
             // Full size always: a day's words stay a few digits, so three numbers and two
             // signs fit even the narrowest window.
-            Text(words.formatted())
-                .font(DS.Font.insightNumber)
+            // Steady: typing moves "Typed by you" while the card is open, and the signs
+            // beside it must not shake (10 Dec 2026).
+            SteadyNumber(text: words.formatted(), font: DS.Font.insightNumber)
                 .foregroundStyle(ink)
-                .fixedSize()
             Text(caption)
                 .font(DS.Font.micro)
                 .foregroundStyle(DS.Color.dim)

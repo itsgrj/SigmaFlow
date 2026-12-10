@@ -203,7 +203,21 @@ struct MeetingTranscriptView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: DS.Space.wide) {
             VStack(alignment: .leading, spacing: DS.Space.headerGap) {
-                if isEditing {
+                if isEditing, let base = titleBase {
+                    // In place, like the list (10 Dec 2026): the date stays where it was
+                    // drawn and the title becomes editable where it stands.
+                    HStack(spacing: 0) {
+                        Text(base + NameColumns.dash.trimmingCharacters(in: .whitespaces))
+                            .font(DS.Font.title)
+                            .foregroundStyle(DS.Color.ink)
+                            .fixedSize()
+                            .padding(.trailing, Self.titleSpace)
+                        InPlaceTitleField(initial: meeting.title ?? "", font: DS.Font.title, onSave: { title in
+                            isEditing = false
+                            onRename(library.rename(meeting, title: title))
+                        }, onCancel: { isEditing = false })
+                    }
+                } else if isEditing {
                     RenameField(meeting: meeting, font: DS.Font.title, onSave: { title in
                         isEditing = false
                         onRename(library.rename(meeting, title: title))
@@ -271,10 +285,24 @@ struct MeetingTranscriptView: View {
         }
     }
 
+    /// The date, time and length the name starts with, " -" and all, when the name is in
+    /// the app's shape; nil for a name renamed into something else in Finder.
+    private var titleBase: String? {
+        let base = MeetingNaming.name(for: meeting.date, duration: meeting.duration)
+        return meeting.name.hasPrefix(base) ? base + " " : nil
+    }
+
+    /// One space in the title's face: a space at the end of a Text is easy to lose.
+    private static let titleSpace: CGFloat = {
+        let face = NSFont(name: DS.Font.pixel, size: DS.Font.titleSize) ?? .systemFont(ofSize: DS.Font.titleSize)
+        return ceil((" " as NSString).size(withAttributes: [.font: face]).width)
+    }()
+
+    /// No Speakers count (10 Dec 2026, Gokul): "Speakers 2" right above the chips Speaker 1
+    /// and Speaker 2 read as one more speaker, and the chips already say how many.
     private var facts: [(label: String, value: String)] {
         var out: [(String, String)] = []
         if let app = meeting.app { out.append(("From", app)) }
-        if meeting.speakerCount > 0 { out.append(("Speakers", "\(meeting.speakerCount)")) }
         if let language = meeting.language { out.append(("Language", language.label)) }
         if !trimmedQuery.isEmpty, meeting.lines.contains(where: isHit) { out.append(("Found", "“\(trimmedQuery)”")) }
         return out.map { (label: $0.0, value: $0.1) }
@@ -297,9 +325,8 @@ struct MeetingTranscriptView: View {
                 PlayerControls(url: meeting.playbackURL, duration: meeting.duration, changes: changeMarks)
                     .padding(.trailing, DS.Space.wide)
             }
-            if showsSummary {
-                summaryActions
-            } else {
+            // The Summary tab's Write again and Copy sit by its words (5B), not here.
+            if !showsSummary {
                 transcriptActions
             }
         }
@@ -323,20 +350,6 @@ struct MeetingTranscriptView: View {
                 second: ("download", "Show the .md in Finder", showTranscript))
         } else {
             copyAndDownload
-        }
-    }
-
-    /// Write again, or Stop while it writes, and Copy for the summary.
-    @ViewBuilder
-    private var summaryActions: some View {
-        if isSummarizing {
-            AppButton(title: "Stop", kind: .tertiary, compact: true) { summaries.stop(meeting) }
-                .fixedSize()
-        } else {
-            AppButton(title: "Write again", kind: .tertiary, icon: "renew", compact: true) { summarize() }
-                .fixedSize()
-                .padding(.trailing, DS.Space.snug)
-            IconPair(first: (didCopy ? "checkmark" : "copy", "Copy the summary", copySummary), second: nil)
         }
     }
 
@@ -372,7 +385,11 @@ struct MeetingTranscriptView: View {
             onPlay: { time in
                 if let played = meeting.playbackURL { player.play(played, from: time) }
             },
-            onTryAgain: summarize)
+            onTryAgain: summarize,
+            didCopy: didCopy,
+            onWriteAgain: summarize,
+            onStop: { summaries.stop(meeting) },
+            onCopy: copySummary)
     }
 
     /// The file itself, so what lands on the clipboard is exactly the .md.

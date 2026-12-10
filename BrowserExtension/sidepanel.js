@@ -52,9 +52,6 @@ function draw() {
 }
 
 function drawStatus() {
-  const status = $("status");
-  status.className = "status " + (connected ? "on" : "off");
-  status.title = connected ? "Connected to SigmaFlow" : "SigmaFlow isn’t open";
   $("gear").classList.toggle("on", showingSettings && !rec.kind);
   $("gear").hidden = !!rec.kind;
 }
@@ -490,7 +487,6 @@ function drawRecording() {
   $("body").innerHTML = `
     <div class="${filmed ? "n-head-filmed" : ""}">
       <div class="n-status">
-        <span class="n-glyph" id="glyph"><i></i></span>
         <span class="n-label" id="label">REC</span>
         <span class="n-clock" id="clock">${clock(rec.elapsed)}</span>
         <canvas class="n-meter" id="meter"></canvas>
@@ -521,11 +517,11 @@ function drawRecording() {
   drawLines();
 }
 
-// The status row: the steady dot, hollow while paused, then the time, the meter and the buttons.
+// The status row: REC or PAUSED, the time, the meter and the buttons. No dot (pick 1C,
+// 10 Dec 2026): the words, the clock and the moving meter say it is recording.
 function tick() {
   if (!$("clock")) return;
-  $("clock").textContent = clock(rec.elapsed);
-  $("glyph").classList.toggle("paused", !!rec.paused);
+  steadyText($("clock"), clock(rec.elapsed));
   $("label").textContent = rec.paused ? "PAUSED" : "REC";
   const pause = $("pause");
   pause.innerHTML = icon(rec.paused ? "play" : "pause");

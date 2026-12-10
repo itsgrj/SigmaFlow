@@ -146,7 +146,7 @@ async function drawRows(kind, query) {
       html += `<div class="month eyebrow">${label}</div>`;
     }
     const right = item.progress != null
-      ? `<span class="busy">Transcribing ${Math.round(item.progress * 100)}%</span>`
+      ? `<span class="busy">Transcribing <span class="steady end" data-widest="444%">${Math.round(item.progress * 100)}%</span></span>`
       : item.failed ? `<span class="busy">Couldn’t transcribe</span>`
       : item.transcript ? `<span class="open">Open transcript ${icon("arrow--right", "small")}</span>`
       : `<span class="busy">Waiting to be transcribed</span>`;

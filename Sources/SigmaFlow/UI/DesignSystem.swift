@@ -404,8 +404,16 @@ enum DS {
         /// white glyphs, a track this tall, the line marking the pointer's place on it, the
         /// glyphs' size, the gaps between them, and the shadow that keeps them readable over a
         /// bright picture (a shadow, not a gradient).
+        /// How far in from its edge a borderless `NSTextField` (a plain SwiftUI TextField)
+        /// draws its text, measured 10 Dec 2026: a field that replaces a title in place
+        /// starts this far left so its words don't move (`InPlaceTitleField`).
+        static let fieldTextInset: CGFloat = 2
         static let playerTrack: CGFloat = 3
         static let playerMarker = CGSize(width: 1, height: 18)
+        /// The line at the pointer on the track, and the room between it and the time above.
+        /// Short enough that the time fits under the transcript bar's top edge.
+        static let playerHoverLine = CGSize(width: 1, height: 10)
+        static let playerHoverTimeGap: CGFloat = 1
         static let playerGlyph: CGFloat = 13
         static let playerGap: CGFloat = 12
         static let playerInset: CGFloat = 14
@@ -602,12 +610,16 @@ enum DS {
         /// Read by AppKit too, where text is measured before it is drawn (the meetings
         /// list's name columns).
         static let pixel = "GeistPixel-Square"
+        /// Geist Pixel's widest digit (684 units; "1" is 494). Neither face has tabular
+        /// figures, so a changing number keeps its room by this (`SteadyNumber`).
+        static let widestDigit: Character = "4"
         static let transcriptSize: CGFloat = 15
         static let captionSize: CGFloat = 13
+        static let titleSize: CGFloat = 22
         private static let monoFace = "GeistMono-Regular"
 
         /// The toolbar title.
-        static let title = pixelFont(22)
+        static let title = pixelFont(titleSize)
         /// The wordmark in the sidebar head.
         static let wordmark = pixelFont(28)
         /// Section labels, uppercase at the call site via `Eyebrow`.

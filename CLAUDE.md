@@ -355,7 +355,11 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   extension, which SwiftPM can't build.
 - **Names**: `[ 13 Oct ] Tue 2.30 pm - 48 min`, English, en_US_POSIX; a rename keeps that and
   adds ` - <title>` (`MeetingNaming`). Renaming moves the folder, both files, and the .md's
-  heading and Audio line.
+  heading and Audio line. A title is edited in place (10 Dec 2026, Gokul: the row jumped): the
+  pencil or a double click on the title turns it into an unboxed field at the title's own spot,
+  font and line, the stamp columns untouched; Return or a click away saves, Esc cancels. The
+  transcript header's title does the same, by its pencil only (a double click there selects a
+  word). How an editable thing shows it is editable is open, see the Explorations page for 11.
 - **The list draws a name in columns** (3 Dec 2026, Paper Explorations "Meetings list: names
   in columns", B; `MeetingName` and `NameColumns` in MeetingsPage.swift). As one line, the
   dashes and titles wandered row to row, and Geist Pixel's digits differ in width ("1" 7.4 pt,
@@ -418,7 +422,11 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   engine reads at once (Apple 6,000 characters, Ollama 30,000, OpenRouter 40,000, Claude 300,000)
   is noted piece by piece and the notes summarized; Apple refuses Tamil and says so. Once there is
   one, the bar carries Transcript and Summary tabs (left of the player, or over the lines beside a
-  video), and Copy and Download turn into two icons for room. Each point's time plays from there.
+  video), and Copy and Download turn into two icons for room. On the Summary tab the bar holds only
+  the tabs and the player: Write again (Stop while it writes) and Copy are two icons level with the
+  paragraph's first line at the measure's right edge (pick 5B, 10 Dec 2026), and each point's time
+  is a plain `02:21` in a right-aligned column at that edge (6B; at the sentence's end the times
+  zigzagged). Each point's time plays from there.
   It is kept in the .md as `## Summary`, a paragraph, `### Decided` / `### To do` / `### Worth
   knowing` with `- point [mm:ss]`, and `Written by Claude.`, above the table (`MeetingSummary.setting`
   / `inFile`; the MCP helper's `summaryBlock` reads the same and `read_recording` puts it first;
@@ -488,7 +496,9 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
 - **Open in Finder** (2 Dec 2026, Gokul: people didn't know the recordings sit in a folder of
   their own) is the first of the header's buttons on Meetings and Conversations, Carbon `folder`,
   and opens that page's folder itself. It stays while a recording runs; none while the folder
-  can't be found. The header's buttons keep their words (`fixedSize`); the subtitle wraps.
+  can't be found. While a meeting records (or notes are open, on Conversations) the buttons after
+  it stay in place, faded to `disabledOpacity` and doing nothing (pick 10A, 10 Dec 2026); hidden,
+  they left Open in Finder floating mid-header. The header's buttons keep their words (`fixedSize`); the subtitle wraps.
 - **The list's footer shows where the files are** (27 Oct 2026, [docs/mockups/meetings-folder-path.html](docs/mockups/meetings-folder-path.html),
   picks 1B 2C 3C 4B; Figma component Path bar): `PathBar` (UI/Equipment.swift), Home › SigmaFlow ›
   Meetings at the left, as faint as Delete, on Conversations too. Each part shows that folder
@@ -1172,7 +1182,10 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
     conversation), Recent (each opens the recordings tab), the gear's Settings (ask to record
     calls, Always record, Fix my spelling, the site switch "Fix spelling and Autowrite on
     <host>"), and while recording the status row and the lines; the top-right icon hides it and
-    the toolbar icon carries a 7 px red dot meanwhile.
+    the toolbar icon carries a 7 px red dot meanwhile. No dots inside the panel (pick 1C, 10 Dec
+    2026): REC or PAUSED, the clock and the meter say it records, and an app that isn't answering
+    gets its own view (Open SigmaFlow). The panel stays its black while recording (2A); the notes
+    card's glass, drawn flat, read as a page still loading.
   - **Ask** (same day; Paper Explorations, "Browser extension: Ask", Ask / Answer): a question
     box at the panel's foot, answered by the Styles page's engine (`Support/RecordingsChat.swift`,
     `ask.start` / `ask.part` / `ask.stop`). `AskSources` picks up to six recordings by search's
@@ -1364,7 +1377,11 @@ surfaces over it (`DS.Color.glass`, cards radius 8, controls radius 6, the windo
 12). Geist Pixel Square is the only text face, the wordmark included (one solid "Sigmaflow";
 the Circle shape once meant for "flow" never rendered, and on 28 Nov 2026 Gokul kept the solid
 look and the code was made to say so); Geist Mono carries paths and counters. Pixel has one
-weight, so emphasis reads through ink, never weight. No gradients, nothing blinks. The one
+weight, so emphasis reads through ink, never weight. No gradients, nothing blinks. **A number
+that changes while it shows sits in a `SteadyNumber`** (10 Dec 2026, Gokul: labels shook beside
+timers and percentages): Geist Pixel has no tabular figures, so `.monospacedDigit()` does
+nothing, and each tick resized the text and pushed its neighbours. `Readout` and `ProgressLine`
+already use it; a new timer, count or percentage must too (the extension: `steadyText`). The one
 colour is the live audio meter's green; Insights borrows GitHub's greens for its squares and
 nothing else. One exception, Gokul's (30 Nov 2026): the silver update badge's liquid metal moves
 (see Updates), so it is the one thing in the window that does.

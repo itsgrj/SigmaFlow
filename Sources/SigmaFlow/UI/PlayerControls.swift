@@ -48,7 +48,11 @@ struct PlayerControls: View {
             clock(MeetingNaming.clock(time))
             track
             clock("-" + MeetingNaming.clock(max(0, duration - time)))
-            Button { player.nextRate() } label: { clock(rateLabel) }
+            // As wide as the longest speed, so a click doesn't stretch the track.
+            Button { player.nextRate() } label: {
+                SteadyNumber(text: Self.rateLabel(player.rate), font: DS.Font.monoSmall,
+                             widest: DS.Motion.playbackRates.map(Self.rateLabel).max { $0.count < $1.count })
+            }
                 .buttonStyle(.plain)
                 .handCursor()
             if onPicture {
@@ -74,13 +78,11 @@ struct PlayerControls: View {
     private func clock(_ text: String) -> some View {
         Text(text)
             .font(DS.Font.monoSmall)
-            .monospacedDigit()
             .fixedSize()
     }
 
-    private var rateLabel: String {
-        let rate = player.rate
-        return rate == rate.rounded() ? "\(Int(rate))×" : "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
+    private static func rateLabel(_ rate: Float) -> String {
+        rate == rate.rounded() ? "\(Int(rate))×" : "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
     }
 
     /// The played part, the rest, and where the pointer is with the time there above it.
@@ -88,10 +90,10 @@ struct PlayerControls: View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width)
             let fraction = duration > 0 ? min(1, max(0, time / duration)) : 0
+            let near = hover.flatMap { change(near: $0, width: width) }
             ZStack(alignment: .leading) {
                 Capsule().fill(DS.Color.gaugeOff).frame(height: DS.Material.playerTrack)
                 Capsule().fill(DS.Color.ink).frame(width: width * fraction, height: DS.Material.playerTrack)
-                let near = hover.flatMap { change(near: $0, width: width) }
                 ForEach(changes, id: \.self) { change in
                     let size = change == near ? DS.Material.changeMarkHovered : DS.Material.changeMark
                     Capsule()
@@ -99,26 +101,42 @@ struct PlayerControls: View {
                         .frame(width: size.width, height: size.height)
                         .offset(x: width * place(change) - size.width / 2)
                 }
+            }
+            .frame(maxHeight: .infinity)
+            // What the pointer brings up is drawn over the track, never in its stack: inside
+            // it, the time above the line made the stack taller and the track dropped while
+            // the pointer was on it, then rose again (10 Dec 2026, Gokul: the line danced).
+            // Each overlay hangs from the track's middle by its own guides and moves nothing.
+            .overlay(alignment: .leading) {
                 if let near {
                     ChangeCard(change: near)
                         .alignmentGuide(.leading) { $0.width / 2 - width * place(near) }
                         // Its top just under the track, over the lines below the bar.
                         .alignmentGuide(VerticalAlignment.center) { $0[.top] - DS.Material.playerMarker.height / 2 - DS.Space.snug }
-                } else if let hover {
+                }
+            }
+            .overlay(alignment: .leading) {
+                if near == nil, let hover {
                     Rectangle()
                         .fill(DS.Color.inkSecondary)
-                        .frame(width: DS.Material.playerMarker.width, height: DS.Material.playerMarker.height)
+                        .frame(width: DS.Material.playerHoverLine.width, height: DS.Material.playerHoverLine.height)
                         .offset(x: width * hover)
+                }
+            }
+            .overlay(alignment: .leading) {
+                if near == nil, let hover {
+                    // The time hangs from its own foot just over the line, inside the bar.
                     (Text(MeetingNaming.clock(hover * duration)).foregroundStyle(DS.Color.ink)
                         + Text(" / \(MeetingNaming.clock(duration))").foregroundStyle(DS.Color.inkSecondary))
                         .font(DS.Font.monoSmall)
-                        .monospacedDigit()
                         .fixedSize()
                         .alignmentGuide(.leading) { $0.width / 2 - width * hover }
-                        .offset(y: -DS.Material.playerMarker.height)
+                        .alignmentGuide(VerticalAlignment.center) {
+                            $0[.bottom] + DS.Material.playerHoverLine.height / 2 + DS.Material.playerHoverTimeGap
+                        }
+                        .allowsHitTesting(false)
                 }
             }
-            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {

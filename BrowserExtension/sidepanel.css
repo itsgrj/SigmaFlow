@@ -8,9 +8,6 @@ body { display: flex; flex-direction: column; background: var(--bg); min-width: 
 .bar .name { font-size: 13px; color: var(--ink2); }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-/* The connected dot beside the name: ink while SigmaFlow answers, dim while it isn't open. */
-.bar .status { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); flex: 0 0 6px; }
-.bar .status.off { background: var(--dim); }
 .bar .icon-btn.on { background: var(--selected); color: var(--ink); }
 
 /* Ready: the call question and the room's buttons stay put, Recent or the chat scrolls,
@@ -72,17 +69,13 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .center { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 24px; }
 .center .note { font-size: 13px; line-height: 18px; color: var(--ink2); }
 
-/* While recording, the panel is the Mac app's live notes card (UI/NotesPanel.swift), value
-   for value from DS: the glass as it reads over a light page (a panel can't see through),
-   the status row, then each line with its time in a 46 px column. */
-body.card { background: var(--notes-glass); }
+/* While recording, the panel lays out like the Mac app's live notes card (UI/NotesPanel.swift):
+   the status row, then each line with its time in a 46 px column. It stays on the panel's own
+   black (pick 2A, 10 Dec 2026): the card's glass, drawn flat here, read as a page still loading. */
 body.card .bar { border-bottom-color: var(--border); }
-:root { --notes-glass: rgb(84, 83, 85); --gauge-off: rgba(255, 255, 255, .14); }
+:root { --gauge-off: rgba(255, 255, 255, .14); }
 
 .n-status { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
-.n-glyph { width: 12px; height: 12px; display: flex; align-items: center; justify-content: center; flex: 0 0 12px; }
-.n-glyph i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); box-sizing: border-box; }
-.n-glyph.paused i { background: none; border: 1.5px solid var(--ink2); }
 .n-label { font-size: 12px; line-height: 16px; letter-spacing: .72px; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
 .n-clock { font-size: 13px; line-height: 17px; color: var(--ink); white-space: nowrap; }
 .n-meter { display: block; flex: 0 0 auto; }

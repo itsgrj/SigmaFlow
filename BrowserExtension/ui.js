@@ -110,6 +110,16 @@ function alwaysName(host) {
 
 // MARK: How times read
 
+// A number that changes while it shows, in a box that doesn't (10 Dec 2026, as the app's
+// SteadyNumber): Geist Pixel has no tabular figures, its "1" 494 units wide and its "4" 684,
+// so every tick of a clock resized it and pushed the meter beside it. The box (.steady in
+// ui.css) is as wide as the same text with every digit a "4".
+function steadyText(el, text) {
+  el.classList.add("steady");
+  el.dataset.widest = String(text).replace(/[0-9]/g, "4");
+  el.textContent = text;
+}
+
 function clock(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));
   const two = (n) => String(n).padStart(2, "0");

@@ -110,3 +110,9 @@ svg.i.small { width: 12px; height: 12px; }
 .row .go { color: var(--dim); }
 
 .empty { color: var(--dim); font-size: 13px; line-height: 17px; padding: 12px 16px; }
+
+/* A changing number's box: a one-column grid as wide as its widest form (data-widest, set by
+   steadyText in ui.js), drawn hidden and zero tall under the number. */
+.steady { display: inline-grid; justify-items: start; }
+.steady::after { content: attr(data-widest); visibility: hidden; height: 0; overflow: hidden; }
+.steady.end { justify-items: end; }

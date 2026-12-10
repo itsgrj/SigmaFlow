@@ -275,15 +275,51 @@ struct KeyChip: View {
     }
 }
 
-/// A monospaced-digit readout: timers, counts.
+/// A timer or a count that changes while it shows (the REC clock, the overlay's timer).
+/// Steady: see `SteadyNumber`.
 struct Readout: View {
     let text: String
     var large = false
 
     var body: some View {
-        Text(text)
-            .font(large ? DS.Font.counterLarge : DS.Font.data)
+        SteadyNumber(text: text, font: large ? DS.Font.counterLarge : DS.Font.data)
             .foregroundStyle(DS.Color.ink)
+    }
+}
+
+/// A number that changes while it shows, in a box that doesn't (10 Dec 2026, Gokul: the
+/// word Transcribing shook beside its percentage, REC and Stop beside the timer).
+/// Geist Pixel has no tabular figures (no `tnum`, so `.monospacedDigit()` does nothing):
+/// its "1" is 494 units wide and its "4" 684, so every tick resized the text and pushed
+/// whatever sat beside it. The box is as wide as the same text with every digit the widest
+/// one (`DS.Font.widestDigit`), or as `widest` when the text can grow ("100%"); the number
+/// sits inside it at `alignment`, so only its own digits move.
+struct SteadyNumber<Number: View>: View {
+    let template: String
+    let font: Font
+    var alignment: Alignment = .leading
+    @ViewBuilder let number: () -> Number
+
+    var body: some View {
+        Text(template)
+            .font(font)
+            .hidden()
+            .overlay(alignment: alignment) { number().font(font).fixedSize() }
+            .fixedSize()
+    }
+
+    /// `text` with every digit as wide as the widest.
+    static func widest(_ text: String) -> String {
+        String(text.map { $0.isNumber ? DS.Font.widestDigit : $0 })
+    }
+}
+
+extension SteadyNumber where Number == Text {
+    init(text: String, font: Font, widest: String? = nil, alignment: Alignment = .leading) {
+        self.template = widest ?? Self.widest(text)
+        self.font = font
+        self.alignment = alignment
+        self.number = { Text(text) }
     }
 }
 
@@ -1109,8 +1145,9 @@ struct ProgressLine: View {
                     .frame(width: DS.Material.progressWidth * CGFloat(max(0, min(1, fraction))))
             }
             .frame(width: DS.Material.progressWidth, height: DS.Material.progressHeight)
-            Text("\(Int((max(0, min(1, fraction)) * 100).rounded()))%")
-                .font(DS.Font.data)
+            // Steady at the width of 100%, so the line and the words before it hold still.
+            SteadyNumber(text: "\(Int((max(0, min(1, fraction)) * 100).rounded()))%",
+                         font: DS.Font.data, widest: SteadyNumber<Text>.widest("100%"), alignment: .trailing)
                 .foregroundStyle(DS.Color.ink)
         }
     }
@@ -1301,8 +1338,11 @@ struct FaintDelete<Leading: View>: View {
     var body: some View {
         HStack {
             leading
-            Spacer(minLength: 0)
+            // A long path (a transcript's folder) shortens itself before it reaches the
+            // delete; with no room kept between them the two ran together (10 Dec 2026).
+            Spacer(minLength: DS.Space.wide)
             FaintDeleteButton(title: title, action: action)
+                .fixedSize()
         }
         .padding(.horizontal, DS.Space.rowPadX)
         .padding(.vertical, DS.Space.roomy)
