@@ -1,4 +1,4 @@
-import AppKit
+import AudioToolbox
 import Foundation
 
 /// The ticks that mark the start and end of a recording.
@@ -33,9 +33,31 @@ enum SystemSounds {
 
     /// Plays a sound by name. Silence and unknown names are no-ops rather than errors:
     /// a sound that vanished in a macOS update should not break dictation.
+    ///
+    /// **Through the system's sound player, never `NSSound`** (9 Dec 2026). `NSSound` plays
+    /// from SigmaFlow's own process, and with AirPods as the output macOS opened them in call
+    /// mode for it: every press and every release dropped the music to call quality and the
+    /// chime waited for the link. Measured with AirPods: `NSSound` asked for call mode 3 times
+    /// in 3, `AudioServicesPlaySystemSound` 0 in 4, both heard in the AirPods. It plays at the
+    /// alert volume, on the device System Settings plays sound effects through.
     static func play(_ name: String) {
-        guard name != silent, !name.isEmpty else { return }
-        NSSound(named: name)?.play()
+        guard name != silent, !name.isEmpty, let id = soundID(name) else { return }
+        AudioServicesPlaySystemSound(id)
+    }
+
+    /// One registered sound per name, made on first use and kept: registering reads the file.
+    nonisolated(unsafe) private static var registered: [String: SystemSoundID] = [:]
+    private static let registeredLock = NSLock()
+
+    private static func soundID(_ name: String) -> SystemSoundID? {
+        registeredLock.lock(); defer { registeredLock.unlock() }
+        if let id = registered[name] { return id }
+        let url = URL(fileURLWithPath: "/System/Library/Sounds/\(name).aiff")
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        var id: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(url as CFURL, &id) == noErr else { return nil }
+        registered[name] = id
+        return id
     }
 
     @MainActor
