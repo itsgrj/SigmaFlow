@@ -289,20 +289,17 @@ struct MeetingsPage: View {
             AppButton(title: "Transcribe meeting", kind: .secondary, icon: "upload") {
                 library.pickRecordings()
             }
+            .opacity(session.isRecording ? DS.Border.disabledOpacity : 1)
+            .disabled(session.isRecording)
             VStack(spacing: DS.Space.snug) {
                 AppButton(title: "Record meeting", kind: .secondary, icon: "microphone") {
                     session.start()
                 }
-                HStack(spacing: DS.Space.tight + DS.Space.hair) {
-                    Text("Press")
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.inkSecondary)
-                    KeyChip(text: "⌃⌥M")
-                }
+                .opacity(session.isRecording ? DS.Border.disabledOpacity : 1)
+                .disabled(session.isRecording)
+                ShortcutHint(key: "⌃⌥M", stops: session.isRecording)
             }
         }
-        .opacity(session.isRecording ? DS.Border.disabledOpacity : 1)
-        .disabled(session.isRecording)
     }
 
     /// Take notes, and its key under it, the way Record meeting sits on Meetings. While the
@@ -312,15 +309,10 @@ struct MeetingsPage: View {
             AppButton(title: "Take notes", kind: .secondary, icon: "camera") {
                 notes.start()
             }
-            HStack(spacing: DS.Space.tight + DS.Space.hair) {
-                Text("Press")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.inkSecondary)
-                KeyChip(text: "⌃⌥N")
-            }
+            .opacity(notes.isOpen ? DS.Border.disabledOpacity : 1)
+            .disabled(notes.isOpen)
+            ShortcutHint(key: "⌃⌥N", stops: notes.isOpen)
         }
-        .opacity(notes.isOpen ? DS.Border.disabledOpacity : 1)
-        .disabled(notes.isOpen)
     }
 
     /// Over the list while a recording is dragged onto the page: a white edge, one line,
@@ -681,6 +673,8 @@ private struct MeetingRow: View {
     }
 
     @State private var isHovering = false
+    /// The title being typed, made when the row opens for it and let go when it closes.
+    @State private var titleEdit: InPlaceEdit?
 
     /// A row being transcribed can't be deleted.
     private var canTick: Bool { pick != nil && !isTranscribing }
@@ -702,23 +696,16 @@ private struct MeetingRow: View {
                     .opacity(canTick && (pick.isTicked || pick.anyTicked || isHovering) ? 1 : 0)
             }
             VStack(alignment: .leading, spacing: DS.Space.captionGap) {
-                if isEditing, !MeetingName.isColumned(meeting) {
+                if isEditing, let titleEdit, !MeetingName.isColumned(meeting) {
                     // A name not in the app's shape (renamed in Finder) has no title column
                     // to type into; it keeps the field beside the date.
-                    RenameField(meeting: meeting, onSave: { title in
-                        isEditing = false
-                        onRename(title)
-                    }, onCancel: { isEditing = false })
+                    RenameField(meeting: meeting, edit: titleEdit)
                 } else {
                     // The title becomes editable where it stands (10 Dec 2026, Gokul): by the
-                    // pencil or a double click on the name, and nothing on the row moves.
+                    // pencil or a double click on the name, in the box every edit in place
+                    // draws (11D), and nothing on the row moves.
                     HStack(spacing: DS.Space.snug) {
-                        MeetingName(meeting: meeting, columns: columns, editing: isEditing ? MeetingName.Editing(
-                            onSave: { title in
-                                isEditing = false
-                                onRename(title)
-                            },
-                            onCancel: { isEditing = false }) : nil)
+                        MeetingName(meeting: meeting, columns: columns, edit: isEditing ? titleEdit : nil)
                             // Off while ticking (a click there ticks the row, at once) and
                             // while typing (clicks belong to the field).
                             .gesture(TapGesture(count: 2).onEnded { isEditing = true },
@@ -747,16 +734,26 @@ private struct MeetingRow: View {
             // Explorations "Meetings list: where the call app goes", Mobbin 7): the lane is
             // there on every row while any meeting was a call, so the pills start in one place
             // and a long title gives way before them.
+            // While the title is typed the pill and the button make way for Cancel and Save
+            // but keep their room, so the row neither narrows nor changes height.
             if columns.source > 0 {
                 Group {
                     if let app = meeting.app { CallPill(app: app) }
                 }
                 .frame(width: columns.source, alignment: .leading)
+                .opacity(isEditing ? 0 : 1)
             }
             // While ticking, nothing on the row but its name, its photos and its box.
             if pick == nil || isTranscribing {
                 trailing
                     .fixedSize()
+                    .opacity(isEditing ? 0 : 1)
+                    .allowsHitTesting(!isEditing)
+                    .overlay(alignment: .trailing) {
+                        if isEditing, let titleEdit {
+                            EditActions(onCancel: titleEdit.cancel, onSave: titleEdit.save)
+                        }
+                    }
             }
         }
         .padding(.horizontal, DS.Space.rowPadX)
@@ -765,6 +762,12 @@ private struct MeetingRow: View {
         .contentShape(Rectangle())
         .onTapGesture { if canTick { pick?.toggle() } }
         .onHover { isHovering = $0 }
+        .onChange(of: isEditing, initial: true) { _, editing in
+            titleEdit = editing ? InPlaceEdit(meeting.title ?? "", onSave: { title in
+                isEditing = false
+                onRename(title)
+            }, onCancel: { isEditing = false }) : nil
+        }
     }
 
     /// "Said in this meeting: “quiz”" when the match is in the words, not the name.
@@ -811,12 +814,7 @@ private struct MeetingName: View {
     let meeting: Meeting
     let columns: NameColumns
     /// Set while the title is typed: the title's column becomes the field.
-    var editing: Editing? = nil
-
-    struct Editing {
-        let onSave: (String) -> Void
-        let onCancel: () -> Void
-    }
+    var edit: InPlaceEdit? = nil
 
     /// Whether the name is drawn in columns, and so has a title column to type into.
     static func isColumned(_ meeting: Meeting) -> Bool {
@@ -850,7 +848,7 @@ private struct MeetingName: View {
                 cell(parts.time, width: columns.time, alignment: .trailing)
                 dash
                 cell(parts.length, width: columns.length, alignment: .trailing)
-                if title != nil || editing != nil {
+                if title != nil || edit != nil {
                     dash
                 } else if !rest.isEmpty {
                     // " 2", a second meeting filed under the same name, belongs to the stamp.
@@ -860,9 +858,8 @@ private struct MeetingName: View {
             }
             .fixedSize()
             .foregroundStyle(DS.Color.inkSecondary)
-            if let editing {
-                InPlaceTitleField(initial: title ?? "", font: DS.Font.transcript,
-                                  onSave: editing.onSave, onCancel: editing.onCancel)
+            if let edit {
+                InPlaceTitleField(edit: edit, font: DS.Font.transcript)
             } else if let title {
                 Text(title)
                     .lineLimit(1)
@@ -949,134 +946,50 @@ struct NameColumns: Equatable {
     }
 }
 
-/// A title typed where it is drawn (10 Dec 2026, Gokul: the pencil moved the title left
-/// into a boxed field with a hint after it, and the row jumped). The field has no box and
-/// sits on the title's own x and baseline, in its font, so the title simply becomes
-/// editable. `NSTextField` draws its text `DS.Material.fieldTextInset` in from its edge,
-/// so it starts that far left; a hidden copy of the words gives the row its usual height.
-/// Return saves, Esc cancels, and a click anywhere else saves, as in Finder: with no box
-/// a field left open would read as a plain title. An empty title takes the meeting back to
-/// its plain name.
-struct InPlaceTitleField: View {
-    let initial: String
-    let font: Font
-    var color: Color = DS.Color.ink
-    let onSave: (String) -> Void
-    let onCancel: () -> Void
-
-    @State private var draft = ""
-    @State private var isDone = false
-    @FocusState private var isFocused: Bool
-
-    private static let prompt = "Add a title"
-
-    var body: some View {
-        Text(draft.isEmpty ? Self.prompt : draft)
-            .font(font)
-            .lineLimit(1)
-            .hidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topLeading) {
-                TextField(Self.prompt, text: $draft)
-                    .textFieldStyle(.plain)
-                    .font(font)
-                    .foregroundStyle(color)
-                    .focused($isFocused)
-                    .onSubmit { finish(save: true) }
-                    .onExitCommand { finish(save: false) }
-                    .padding(.leading, -DS.Material.fieldTextInset)
-            }
-            .onAppear {
-                draft = initial
-                isFocused = true
-            }
-            .onChange(of: isFocused) { was, now in
-                if was && !now { finish(save: draft != initial) }
-            }
-    }
-
-    private func finish(save: Bool) {
-        guard !isDone else { return }
-        isDone = true
-        if save { onSave(draft) } else { onCancel() }
-    }
-}
-
-/// Renaming in place. The date, time and length stay; what you type is added after them
-/// (Gokul, 3B). Return saves, Esc cancels, an empty title takes it back to the plain name.
+/// Renaming a meeting whose name isn't in the app's shape (renamed in Finder into something
+/// else): the date, time and length are put back and what you type is added after them
+/// (Gokul, 3B), in the box every edit in place draws. An empty title takes it back to the
+/// plain name. Cancel and Save are wherever the row puts them.
 struct RenameField: View {
     let meeting: Meeting
     var font: Font = DS.Font.transcript
-    let onSave: (String) -> Void
-    let onCancel: () -> Void
-
-    @State private var draft = ""
-    @FocusState private var isFocused: Bool
+    let edit: InPlaceEdit
 
     var body: some View {
-        RenameLayout(spacing: DS.Space.snug) {
+        HStack(spacing: DS.Space.snug) {
             Text(MeetingNaming.name(for: meeting.date, duration: meeting.duration) + " -")
                 .font(font)
                 .foregroundStyle(DS.Color.inkSecondary)
                 .fixedSize()
-            FormField(prompt: "Add a title", text: $draft) { onSave(draft) }
-                .focused($isFocused)
-            // The key as a chip, like ⌃⌥N under Take notes: "Return to save" read as go
-            // back somewhere (Gokul, 16 Oct 2026). Offered no width, it falls to nothing.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: DS.Space.tight + DS.Space.hair) {
-                    Text("Press")
-                    KeyChip(text: "Return")
-                    Text("to save")
-                }
-                .font(DS.Font.caption)
-                .foregroundStyle(DS.Color.inkSecondary)
-                .fixedSize()
-                Color.clear.frame(width: 0, height: 0)
-            }
-        }
-        .onExitCommand(perform: onCancel)
-        .onAppear {
-            draft = meeting.title ?? ""
-            isFocused = true
+            InPlaceTitleField(edit: edit, font: font)
         }
     }
 }
 
-/// The rename row: the date as it stands, the field, the hint. Never wider than it is
-/// offered: beside Play, the photos or Open transcript, a fixed field and hint pushed the
-/// page past the window's right margin (16 Oct 2026). The field is up to 300 pt and never
-/// under 160; the hint shows only while the field keeps 200 beside it, and goes first.
-private struct RenameLayout: Layout {
-    let spacing: CGFloat
+/// The key under Record meeting and Take notes. While that recording runs the same key stops
+/// it, so the hint says so at full strength while the button beside it fades (10 Dec 2026,
+/// Gokul). The words at rest keep the room, so the longer hint draws over it and the
+/// buttons above don't move.
+struct ShortcutHint: View {
+    let key: String
+    let stops: Bool
 
-    private struct Widths { var prefix, field, hint: CGFloat }
-
-    private func widths(_ offered: CGFloat?, _ subviews: Subviews) -> Widths {
-        let prefix = subviews[0].sizeThatFits(.unspecified).width
-        let hint = subviews[2].sizeThatFits(.unspecified).width
-        let room = (offered ?? .infinity) - prefix - spacing
-        let max = DS.Material.editorFieldWidth, min = DS.Material.renameFieldMinWidth
-        if room - spacing - hint >= DS.Material.renameFieldWidthBesideHint {
-            return Widths(prefix: prefix, field: Swift.min(max, room - spacing - hint), hint: hint)
-        }
-        return Widths(prefix: prefix, field: Swift.max(min, Swift.min(max, room)), hint: 0)
+    var body: some View {
+        words(stopping: false)
+            .opacity(stops ? 0 : 1)
+            .overlay {
+                if stops { words(stopping: true).fixedSize() }
+            }
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = widths(proposal.width, subviews)
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
-        return CGSize(width: w.prefix + spacing + w.field + (w.hint > 0 ? spacing + w.hint : 0), height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let w = widths(bounds.width, subviews)
-        var x = bounds.minX
-        for (view, width) in zip(subviews, [w.prefix, w.field, w.hint]) {
-            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
-                       proposal: ProposedViewSize(width: width, height: nil))
-            x += width + spacing
+    private func words(stopping: Bool) -> some View {
+        HStack(spacing: DS.Space.tight + DS.Space.hair) {
+            Text("Press")
+            KeyChip(text: key)
+            if stopping { Text("to stop") }
         }
+        .font(DS.Font.caption)
+        .foregroundStyle(DS.Color.inkSecondary)
     }
 }
 

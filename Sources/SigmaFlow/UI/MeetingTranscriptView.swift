@@ -43,6 +43,8 @@ struct MeetingTranscriptView: View {
 
     @State private var isEditing = false
     @State private var isHoveringTitle = false
+    /// The title being typed, made when the header opens for it and let go when it closes.
+    @State private var titleEdit: InPlaceEdit?
     @State private var didCopy = false
     @State private var listHeight: CGFloat = 0
     @State private var player = MeetingPlayer.shared
@@ -203,25 +205,24 @@ struct MeetingTranscriptView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: DS.Space.wide) {
             VStack(alignment: .leading, spacing: DS.Space.headerGap) {
-                if isEditing, let base = titleBase {
+                if isEditing, let titleEdit {
                     // In place, like the list (10 Dec 2026): the date stays where it was
-                    // drawn and the title becomes editable where it stands.
+                    // drawn, the title becomes editable where it stands in the box every
+                    // edit in place draws, and Cancel and Save sit to its right (11D).
                     HStack(spacing: 0) {
-                        Text(base + NameColumns.dash.trimmingCharacters(in: .whitespaces))
-                            .font(DS.Font.title)
-                            .foregroundStyle(DS.Color.ink)
-                            .fixedSize()
-                            .padding(.trailing, Self.titleSpace)
-                        InPlaceTitleField(initial: meeting.title ?? "", font: DS.Font.title, onSave: { title in
-                            isEditing = false
-                            onRename(library.rename(meeting, title: title))
-                        }, onCancel: { isEditing = false })
+                        if let base = titleBase {
+                            Text(base + NameColumns.dash.trimmingCharacters(in: .whitespaces))
+                                .font(DS.Font.title)
+                                .foregroundStyle(DS.Color.ink)
+                                .fixedSize()
+                                .padding(.trailing, Self.titleSpace)
+                            InPlaceTitleField(edit: titleEdit, font: DS.Font.title)
+                        } else {
+                            RenameField(meeting: meeting, font: DS.Font.title, edit: titleEdit)
+                        }
+                        Spacer(minLength: DS.Space.wide)
+                        EditActions(onCancel: titleEdit.cancel, onSave: titleEdit.save)
                     }
-                } else if isEditing {
-                    RenameField(meeting: meeting, font: DS.Font.title, onSave: { title in
-                        isEditing = false
-                        onRename(library.rename(meeting, title: title))
-                    }, onCancel: { isEditing = false })
                 } else {
                     HStack(spacing: DS.Space.snug) {
                         // Wraps rather than ends in "…": a renamed meeting's title runs long
@@ -267,6 +268,12 @@ struct MeetingTranscriptView: View {
                 }
                 askClaude
             }
+        }
+        .onChange(of: isEditing, initial: true) { _, editing in
+            titleEdit = editing ? InPlaceEdit(meeting.title ?? "", onSave: { title in
+                isEditing = false
+                onRename(library.rename(meeting, title: title))
+            }, onCancel: { isEditing = false }) : nil
         }
     }
 
@@ -849,9 +856,11 @@ private struct EqualWidthPair: Layout {
 }
 
 /// One half of the pair: quieter than an AppButton, so the pair reads as part of the bar.
-/// The speakers under the title, in the order they first speak. Click one to type a name:
-/// Return saves it on every line of that speaker, Esc or clicking away leaves it, and an
-/// empty name goes back to the number.
+/// The speakers under the title, in the order they first speak. Click one to type a name, in
+/// the box every edit in place draws, sized to the chip so nothing beside it moves, with Cancel
+/// and Save after the last chip (11D, 10 Dec 2026). Return or Save puts the name on every line
+/// of that speaker, Esc, Cancel or clicking away leaves it, and an empty name goes back to the
+/// number.
 private struct SpeakerRow: View {
     let labels: [String]
     let onRename: (_ old: String, _ new: String) -> Void
@@ -864,24 +873,7 @@ private struct SpeakerRow: View {
         HStack(spacing: DS.Space.snug) {
             ForEach(labels, id: \.self) { label in
                 if editing == label {
-                    TextField(label, text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.ink)
-                        .padding(.horizontal, DS.Control.padXQuiet)
-                        .frame(width: DS.Material.speakerFieldWidth, height: DS.Control.height - DS.Space.tight)
-                        .background(DS.Color.controlFill, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.chip).strokeBorder(DS.Color.borderStrong, lineWidth: DS.Border.hairline))
-                        .focused($isFocused)
-                        .onAppear { isFocused = true }
-                        .onSubmit {
-                            editing = nil
-                            onRename(label, draft)
-                        }
-                        .onExitCommand { editing = nil }
-                        .onChange(of: isFocused) { _, focused in
-                            if !focused, editing == label { editing = nil }
-                        }
+                    field(for: label)
                 } else {
                     SpeakerChip(label: label) {
                         draft = MeetingNaming.isNumberedSpeaker(label) ? "" : label
@@ -889,7 +881,44 @@ private struct SpeakerRow: View {
                     }
                 }
             }
+            if let editing {
+                EditActions(onCancel: { self.editing = nil }, onSave: { save(editing) })
+            }
         }
+    }
+
+    /// As wide as the chip it stands in for (its words, the pencil's room), growing as a
+    /// longer name is typed.
+    private func field(for label: String) -> some View {
+        HStack(spacing: DS.Control.iconGap) {
+            Text(draft.count > label.count ? draft : label)
+                .lineLimit(1)
+                .hidden()
+                .overlay(alignment: .leading) {
+                    TextField(label, text: $draft)
+                        .textFieldStyle(.plain)
+                        .foregroundStyle(DS.Color.ink)
+                        .focused($isFocused)
+                        .onSubmit { save(label) }
+                        .onExitCommand { editing = nil }
+                        .padding(.leading, -DS.Material.fieldTextInset)
+                }
+            Color.clear.frame(width: DS.Control.iconSizeTiny, height: DS.Control.iconSizeTiny)
+        }
+        .font(DS.Font.caption)
+        // The chip's own height, the box's padding inside it.
+        .frame(height: DS.Control.height - DS.Space.tight - 2 * DS.Material.editBoxPadY)
+        .editBox(radius: DS.Radius.chip, outset: false)
+        .onAppear { isFocused = true }
+        .onChange(of: isFocused) { _, focused in
+            if !focused, editing == label { editing = nil }
+        }
+    }
+
+    private func save(_ label: String) {
+        guard editing == label else { return }
+        editing = nil
+        onRename(label, draft)
     }
 }
 

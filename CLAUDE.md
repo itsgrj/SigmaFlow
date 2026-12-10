@@ -356,10 +356,18 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
 - **Names**: `[ 13 Oct ] Tue 2.30 pm - 48 min`, English, en_US_POSIX; a rename keeps that and
   adds ` - <title>` (`MeetingNaming`). Renaming moves the folder, both files, and the .md's
   heading and Audio line. A title is edited in place (10 Dec 2026, Gokul: the row jumped): the
-  pencil or a double click on the title turns it into an unboxed field at the title's own spot,
-  font and line, the stamp columns untouched; Return or a click away saves, Esc cancels. The
-  transcript header's title does the same, by its pencil only (a double click there selects a
-  word). How an editable thing shows it is editable is open, see the Explorations page for 11.
+  pencil or a double click on the title opens it at its own spot, font and line, the stamp
+  columns untouched. **Every edit in place looks the same** (pick 11D, same day, Paper
+  Explorations "Double-click to edit: one look everywhere"; UI/TranscriptEditing.swift): the
+  words get `editBox` (control fill, the focus ring's hairline, drawn outside them so nothing
+  moves and the row keeps its height) and `EditActions` (Cancel, Save) beside them. In the list
+  Cancel and Save stand where the call pill and Open transcript were, which keep their room; on
+  the transcript they sit to the title's right (its pencil only: a double click there selects a
+  word); a line has them under it; a speaker's chip becomes the box at its own size, with them
+  after the last chip. Return or Save keeps it, Esc or Cancel puts it back; a click away saves a
+  title (`InPlaceEdit.leave`) and leaves a speaker's name. The buttons never take the keyboard,
+  or pressing Cancel would first save through the field losing focus. A new edit in place uses
+  these three, not a field of its own.
 - **The list draws a name in columns** (3 Dec 2026, Paper Explorations "Meetings list: names
   in columns", B; `MeetingName` and `NameColumns` in MeetingsPage.swift). As one line, the
   dashes and titles wandered row to row, and Geist Pixel's digits differ in width ("1" 7.4 pt,
@@ -498,7 +506,9 @@ MeetingLibrary.file ─► MeetingLibrary.transcribe (one at a time) ─► Meet
   and opens that page's folder itself. It stays while a recording runs; none while the folder
   can't be found. While a meeting records (or notes are open, on Conversations) the buttons after
   it stay in place, faded to `disabledOpacity` and doing nothing (pick 10A, 10 Dec 2026); hidden,
-  they left Open in Finder floating mid-header. The header's buttons keep their words (`fixedSize`); the subtitle wraps.
+  they left Open in Finder floating mid-header. The key under them is not faded: meanwhile it
+  stops what runs, so it reads "Press ⌃⌥M to stop" (or ⌃⌥N) at full strength (`ShortcutHint`,
+  drawn over the words at rest so the buttons don't move). The header's buttons keep their words (`fixedSize`); the subtitle wraps.
 - **The list's footer shows where the files are** (27 Oct 2026, [docs/mockups/meetings-folder-path.html](docs/mockups/meetings-folder-path.html),
   picks 1B 2C 3C 4B; Figma component Path bar): `PathBar` (UI/Equipment.swift), Home › SigmaFlow ›
   Meetings at the left, as faint as Delete, on Conversations too. Each part shows that folder

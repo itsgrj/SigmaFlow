@@ -423,12 +423,12 @@ enum DS {
         static let playerCursor: CGFloat = 30
         static let playerCursorRing = SwiftUI.Color.white.opacity(0.28)
         static let playerCursorFill = SwiftUI.Color.white.opacity(0.12)
-        /// A speaker's name field in the speakers row, while it is being renamed.
-        static let speakerFieldWidth: CGFloat = 180
         /// Changing a transcript by hand (3 Dec 2026): the line's field, the speaker menu's
         /// chevron, the "Change these too?" panel and its list before it scrolls, the Play
         /// beside each place, and the question before Transcribe again.
-        static let lineEditorPadY: CGFloat = 6
+        /// How far above and below the words an edit in place draws its box (`editBox`, 11D,
+        /// 10 Dec 2026): no more than the gap over a line's speaker, so the box never touches it.
+        static let editBoxPadY: CGFloat = 4
         static let speakerChevron: CGFloat = 10
         static let fixPanelWidth: CGFloat = 460
         static let fixPanelListHeight: CGFloat = 260
