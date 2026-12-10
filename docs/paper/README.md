@@ -240,3 +240,19 @@ Square since 28 Nov 2026.
   a snippet (the row filled into the editor, Save in place of Add; the row in the list is drawn
   unchanged, as the code leaves it). 00 First open: Permissions / Microphone refused (Open
   Settings on the microphone; only it can be refused).
+- 10 Dec 2026 (1.3.12), built from the code (the renderer reaches none of the edit or recording
+  states). 03 Meetings: every transcript header and the four flows that copy it lose the
+  Speakers fact (the chips show them); List / Recording loses its Recording caption, keeps
+  Transcribe meeting and Record meeting in place at `--opacity-disabled`, and its hint reads
+  Press ⌃⌥M to stop at full strength (the Record a call flow's copy too). Transcript / Summary
+  and Summary beside a video: Write again and Copy are two 34 by 28 icon buttons level with the
+  paragraph's first line, nothing of the summary's in the bar, each point's time plain `02:21`
+  in a 44 px right-aligned column. Editing a line and Split here use the tighter box (4 px top
+  and bottom, `DS.Material.editBoxPadY`). New screens: List / Renaming a title (the title boxed
+  in place, Cancel and Save at the row's end over the faded call pill and Open transcript),
+  Transcript / Renaming the title (Cancel and Save after the box; a long title wraps), and
+  Transcript / Renaming a speaker (the chip itself is the box, Cancel and Save after the last
+  chip). Patterns has a new Edit in place section with the title and line masters. The Cover
+  and 87 Version layers read 1.3.12. In Explorations, the side panel's REC dots are gone from
+  "Browser extension version 1" (its panel was already black); the picks live on "10 Dec list"
+  and "Double-click to edit", the options on their Archive pages.
