@@ -2,52 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key>
-	<string>SigmaFlow</string>
-	<key>CFBundleDisplayName</key>
-	<string>SigmaFlow</string>
-	<!-- Deliberately space-free and distinct from the existing app's `sigmaflow`, so that
-	     `pkill`/`killall` on either app can never match the other. -->
-	<key>CFBundleExecutable</key>
-	<string>SigmaFlow</string>
-	<!-- Separate from the existing SigmaFlow's com.sigmaflow.client: distinct TCC identity,
-	     distinct preferences domain, no shared state of any kind. -->
-	<key>CFBundleIdentifier</key>
-	<string>com.grj.sigmaflow</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>1.3.11</string>
-	<!-- Sparkle compares this one: raise it by one with every release. -->
-	<key>CFBundleVersion</key>
-	<string>22</string>
-	<!-- Updates (Sources/SigmaFlow/Support/Updates.swift): the list of releases, read once a day,
-	     and the public half of the key every release is signed with (account sigmaflow in
-	     the login keychain of the Mac that releases). Checked and downloaded with no
-	     question, installed when SigmaFlow quits. -->
-	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/itsgrj/SigmaFlow/main/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>v5Gc/5CRcTXJ0vDUGaztJYwOwYeUz6FFqPlwXUMIxxA=</string>
-	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUAutomaticallyUpdate</key>
-	<true/>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
-	<!-- Geist Pixel, Geist Mono and Geist ship in Contents/Resources/Fonts; this key makes macOS register the
-	     faces for this app automatically, no code needed. -->
 	<key>ATSApplicationFontsPath</key>
 	<string>Fonts</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>26.0</string>
-	<!-- A regular app: dock icon, app menu, standard windows. The menu bar item remains
-	     for status and the hotkey while you're working elsewhere, but it is secondary. -->
-	<!-- Audio and video files open as meetings: a drop on the Dock icon, or Open With in Finder
-	     (docs/mockups/meeting-drop-discover.html, pick 16). Alternate rank: SigmaFlow is offered,
-	     never made the default app for these files. -->
+	<key>CFBundleDisplayName</key>
+	<string>SigmaFlow</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -64,7 +22,34 @@
 			</array>
 		</dict>
 	</array>
-	<!-- Finder's right-click Transcribe with SigmaFlow (pick 17); AppDelegate.transcribeRecordings. -->
+	<key>CFBundleExecutable</key>
+	<string>SigmaFlow</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.grj.sigmaflow</string>
+	<key>CFBundleName</key>
+	<string>SigmaFlow</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.3.12</string>
+	<key>CFBundleVersion</key>
+	<string>23</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<false/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>SigmaFlow names a recorded browser call after the site it was on, such as Google Meet or Zoho Cliq.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>SigmaFlow uses this to hear the other people on your calls.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SigmaFlow takes a photo every 30 seconds while live notes are on.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SigmaFlow listens while you hold your dictation key and turns what you say into text.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
@@ -86,19 +71,17 @@
 			</array>
 		</dict>
 	</array>
-	<key>LSUIElement</key>
-	<false/>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>SigmaFlow listens while you hold your dictation key and turns what you say into text.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>SigmaFlow takes a photo every 30 seconds while live notes are on.</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>SigmaFlow uses this to hear the other people on your calls.</string>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>SigmaFlow names a recorded browser call after the site it was on, such as Google Meet or Zoho Cliq.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>SigmaFlow turns what you say into text, on this Mac.</string>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/itsgrj/SigmaFlow/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>v5Gc/5CRcTXJ0vDUGaztJYwOwYeUz6FFqPlwXUMIxxA=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>
