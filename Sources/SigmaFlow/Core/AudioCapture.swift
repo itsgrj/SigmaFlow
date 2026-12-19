@@ -255,10 +255,14 @@ final class AudioCapture: @unchecked Sendable {
         Log.audio.info("capture started — native \(nativeFormat.sampleRate)Hz → engine \(outputFormat.sampleRate)Hz")
     }
 
+    /// Stops the run and lets go of the microphone completely. A stopped engine keeps its
+    /// input node, which follows the system's default input: when AirPods connected and became
+    /// it, macOS rebuilt that idle node on their mic and put them in call mode, and every app's
+    /// sound played at call quality until the next dictation (found 19 Dec 2026, 8 of 8 call
+    /// mode switches in three days). A fresh engine with its input never touched holds nothing.
     func stop() {
         guard isRunning else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        rebuildEngine()
         isRunning = false
         converter = nil
         onBuffer = nil

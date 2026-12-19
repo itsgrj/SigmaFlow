@@ -235,8 +235,9 @@ final class MeetingRecorder: @unchecked Sendable {
     @discardableResult
     func stop() -> (url: URL, seconds: Double)? {
         guard isRunning else { return nil }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        // A fresh engine, input untouched: an idle one follows the default input and drops
+        // AirPods into call mode when they connect (see `AudioCapture.stop`).
+        rebuildEngine()
         isRunning = false
         converter = nil
         onLevel = nil

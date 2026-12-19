@@ -123,6 +123,13 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   average, first sound). 3 s of exact digital silence (under -100 dBFS, which no real mic
   sends) rebuilds the capture on a fresh engine once, 15 s in a meeting; a run that was all
   digital silence reads MIC SENT NOTHING, not NOTHING HEARD.
+  **Stopping lets go of the mic completely** (20 Dec 2026): a stopped `AVAudioEngine` keeps
+  its input node, which follows the default input, so AirPods connecting rebuilt the idle
+  node on their mic and held them in call mode (every app's sound at call quality) until the
+  next dictation; the log showed 8 of 8 call mode switches in three days right after
+  SigmaFlow's `CADefaultDeviceAggregate`. `AudioCapture.stop` and `MeetingRecorder.stop` now
+  swap in a fresh engine whose `inputNode` is never read until the next open. Never touch an
+  engine's `inputNode` outside a run.
 - **`endDictation` refuses re-entry while `.finishing`.** `.finishing` counts as active; the
   window is seconds wide (batch transcription + up to 4s of LLM cleanup) and a second press
   would paste the same utterance twice.
