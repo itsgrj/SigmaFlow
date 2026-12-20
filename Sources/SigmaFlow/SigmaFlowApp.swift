@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
+import Synchronization
 
 @main
 struct SigmaFlowApp: App {
@@ -539,6 +540,11 @@ enum MeetingCheck {
             }
             return true
         }
+        if let index = args.firstIndex(of: "--mic-check"), index + 2 < args.count {
+            NSApp.setActivationPolicy(.accessory)
+            micCheck(seconds: Double(args[index + 1]) ?? 3, folder: URL(fileURLWithPath: args[index + 2]))
+            return true
+        }
         if let index = args.firstIndex(of: "--video-check"), index + 2 < args.count {
             NSApp.setActivationPolicy(.accessory)
             videoCheck(seconds: Double(args[index + 1]) ?? 30, folder: URL(fileURLWithPath: args[index + 2]))
@@ -568,6 +574,56 @@ enum MeetingCheck {
             NSApp.terminate(nil)
         }
         return true
+    }
+
+    /// `--mic-check SECONDS FOLDER`: records from the microphone the way the app does, with the
+    /// Microphone setting as saved: three dictation captures with a pause between (presses),
+    /// then a meeting recording to FOLDER/meeting.m4a, and writes what each heard to
+    /// FOLDER/report.txt. Start it with `open -n -a` so the app's microphone grant applies.
+    /// Read coreaudiod's `reqDeviceType` lines around it to see whether AirPods left A2DP.
+    private static func micCheck(seconds: Double, folder: URL) {
+        Task { @MainActor in
+            var report: [String] = []
+            func say(_ line: String) {
+                print("mic check: \(line)")
+                report.append(line)
+            }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer {
+                try? report.joined(separator: "\n").write(
+                    to: folder.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+                NSApp.terminate(nil)
+            }
+            let chosen = Settings.shared.microphoneID
+            say("Microphone setting: \(chosen ?? "Automatic"), opens \(MicrophoneDevices.describeCapture(chosen: chosen))")
+            let capture = AudioCapture()
+            let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: false)!
+            for press in 1...3 {
+                let frames = Mutex(0)
+                do {
+                    try capture.start(
+                        outputFormat: format, inputDeviceUID: chosen,
+                        onBuffer: { chunk in frames.withLock { $0 += Int(chunk.buffer.frameLength) } },
+                        onLevel: { _ in })
+                } catch {
+                    return say("dictation \(press) didn't start: \(error.localizedDescription)")
+                }
+                try? await Task.sleep(for: .seconds(seconds))
+                capture.stop()
+                say("dictation \(press): \(capture.report.logLine), \(frames.withLock { $0 }) frames at 16 kHz handed on")
+                try? await Task.sleep(for: .seconds(2))
+            }
+            let recorder = MeetingRecorder()
+            let file = folder.appendingPathComponent("meeting.m4a")
+            do {
+                try recorder.start(to: file, inputDeviceUID: chosen, onLevel: { _ in })
+            } catch {
+                return say("meeting didn't start: \(error.localizedDescription)")
+            }
+            try? await Task.sleep(for: .seconds(seconds))
+            let result = recorder.stop()
+            say(String(format: "meeting: %.1f s written to %@", result?.seconds ?? 0, file.lastPathComponent))
+        }
     }
 
     /// `--video-check SECONDS FOLDER`: films the screen under the pointer as a meeting with

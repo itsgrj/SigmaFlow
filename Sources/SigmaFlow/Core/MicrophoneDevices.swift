@@ -48,10 +48,19 @@ enum MicrophoneDevices {
         return stringProperty(builtIn, kAudioDevicePropertyDeviceUID)
     }
 
+    /// The device a capture with this choice opens: `captureUID`'s pick, else the system's
+    /// input as it is now. Nil only when the Mac has no microphone at all.
+    static func captureDevice(chosen: String?) -> AudioDeviceID? {
+        captureUID(chosen: chosen).flatMap(audioDeviceID(forUID:)) ?? defaultInputDevice()
+    }
+
     /// The name of the microphone a capture with this choice will hear, for the log.
     static func describeCapture(chosen: String?) -> String {
-        let id = captureUID(chosen: chosen).flatMap(audioDeviceID(forUID:)) ?? defaultInputDevice()
-        guard let id else { return "no microphone" }
+        captureDevice(chosen: chosen).map(describe) ?? "no microphone"
+    }
+
+    /// A device's name for the log, marked when it is Bluetooth.
+    static func describe(_ id: AudioDeviceID) -> String {
         let name = stringProperty(id, kAudioObjectPropertyName) ?? "unnamed"
         return isBluetooth(id) ? "\(name) (Bluetooth)" : name
     }

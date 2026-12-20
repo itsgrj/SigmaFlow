@@ -98,22 +98,45 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   session that replaced it. Add the guard to any new async tail.
 - **Watchdog on `.finishing`** — `min(180, max(30, audioSeconds * 3))`, then abandon with a
   visible reason. A hung batch model must never own the screen forever.
-- **A device change reopens the microphone** (26 Nov 2026). AirPods connecting stop
-  AVAudioEngine and post `AVAudioEngineConfigurationChange`; nothing restarted it, so a 100 s
-  dictation reached the model as nothing and was saved as a blank row. `AudioCapture` and
-  `MeetingRecorder` reopen on that notice (the recorder fills the gap with silence to keep the
-  meeting's clock), and `DictationController.watchMicrophone` reopens once after 2 s with no
-  buffers, then ends the run with what was heard and says so (Figma O1.17). An empty result
+- **The microphone is opened by device, never through the default input** (20 Dec 2026,
+  `Core/MicrophoneInput.swift`). Dictation (`AudioCapture`) and meetings and notes
+  (`MeetingRecorder`) record through Core Audio's HAL output unit (AUHAL), told its device
+  before it is initialized. AVAudioEngine is gone from capture (`MeetingPlayer` still plays
+  through one): its input node is built on the system's default input first, so with AirPods
+  as the default every press switched them to call mode for 0.4 s, and its idle node followed
+  the default and held them in call mode for minutes or hours after they connected, every
+  app's sound at call quality (8 of 8 switches in three days, each right after SigmaFlow's
+  `CADefaultDeviceAggregate`). Never open a mic through AVAudioEngine's `inputNode` again.
+  Two things that look like bugs: the render callback sets `frameLength` before reading
+  `mutableAudioBufferList` once (each read resets its byte sizes from `frameLength`, and 0
+  fails the render with -50); and the stopped input is **kept** between runs on its one device
+  (`isReusable`), because a newly built one inside the app sends 0.85 to 2.3 s of exact zeros
+  before sound while a kept one starts in 0.15 to 0.28 s (measured with `--mic-check`; a bare
+  process started fresh ones in 0.13 s). A kept, stopped input holds only its own device and
+  shows no recording indicator. The real-time callback gathers 0.1 s chunks and hands them on
+  a serial queue, where conversion, the level and the meeting's file writes run, in order.
+  `SigmaFlow --mic-check SECONDS FOLDER` (start it with `open -n -a` on the staged bundle, so
+  the app's mic grant applies) records three dictation presses and a meeting with the saved
+  setting and writes what each heard to FOLDER/report.txt; coreaudiod's `reqDeviceType: tsco`
+  lines around it say whether AirPods left A2DP.
+- **A device change reopens the microphone** (26 Nov 2026). AirPods connecting used to stop
+  AVAudioEngine, and nothing restarted it, so a 100 s dictation reached the model as nothing
+  and was saved as a blank row. `MicrophoneInput.onDeviceChange` says when the device went
+  away, changed its rate, or the system's input changed; `AudioCapture` and `MeetingRecorder`
+  reopen on a new input (the recorder fills the gap with silence to keep the meeting's clock),
+  and skip a new system input that leaves `MicrophoneDevices.captureDevice`'s pick the same
+  (AirPods connecting while the Mac's mic records: no gap). `DictationController.watchMicrophone`
+  reopens once after 2 s with no buffers, then ends the run with what was heard and says so
+  (Figma O1.17). An empty result
   after cleanup is never saved (O1.16); a dictation with nowhere to type (`focus() == .notText`)
   is copied and the overlay says where it is (O1.15). Errors now keep the panel up. Those
   two notices read MIC STOPPED and NOTHING HEARD, not ERROR (`DictationController.notice`),
-  and no message shows the timer or the meter. **A mic that won't start gets a fresh engine**
-  (5 Dec 2026): `AudioCapture`'s one engine kept the device it built before AirPods
-  reconnected, and every press failed with "avfaudio error 35" until a relaunch. A failed
-  start or reopen now builds a new `AVAudioEngine` and tries once more; failing again reads
-  MIC DIDN'T START (`AudioCapture.StartFailure`). `MeetingRecorder` (meetings and live notes)
-  does the same; notes that can't open their mic say MIC DIDN'T START on the dictation
-  overlay (`showOutsideNotice`, never over a running dictation).
+  and no message shows the timer or the meter. **A mic that won't start gets a second try**
+  (5 Dec 2026): after AirPods reconnected, every press failed with "avfaudio error 35" until
+  a relaunch. A failed start or reopen now builds a new input and tries once more; failing
+  again reads MIC DIDN'T START (`AudioCapture.StartFailure`). `MeetingRecorder` (meetings and
+  live notes) does the same; notes that can't open their mic say MIC DIDN'T START on the
+  dictation overlay (`showOutsideNotice`, never over a running dictation).
   **Automatic skips a Bluetooth mic** (8 Dec 2026): with AirPods as the system input, every
   press waited 0.5 to 1.4 s for macOS to put them in call mode while coreaudiod sent silence,
   and short holds read NOTHING HEARD. The Microphone setting's first item is now Automatic:
@@ -121,15 +144,8 @@ Load-bearing invariants, all with a failure mode that is silent rather than loud
   at every open, for dictation, meetings and notes; a mic picked by name always wins. Every
   dictation logs at notice level what the mic sent (`AudioCapture.Report`: device, peak,
   average, first sound). 3 s of exact digital silence (under -100 dBFS, which no real mic
-  sends) rebuilds the capture on a fresh engine once, 15 s in a meeting; a run that was all
+  sends) rebuilds the capture on a new input once, 15 s in a meeting; a run that was all
   digital silence reads MIC SENT NOTHING, not NOTHING HEARD.
-  **Stopping lets go of the mic completely** (20 Dec 2026): a stopped `AVAudioEngine` keeps
-  its input node, which follows the default input, so AirPods connecting rebuilt the idle
-  node on their mic and held them in call mode (every app's sound at call quality) until the
-  next dictation; the log showed 8 of 8 call mode switches in three days right after
-  SigmaFlow's `CADefaultDeviceAggregate`. `AudioCapture.stop` and `MeetingRecorder.stop` now
-  swap in a fresh engine whose `inputNode` is never read until the next open. Never touch an
-  engine's `inputNode` outside a run.
 - **`endDictation` refuses re-entry while `.finishing`.** `.finishing` counts as active; the
   window is seconds wide (batch transcription + up to 4s of LLM cleanup) and a second press
   would paste the same utterance twice.

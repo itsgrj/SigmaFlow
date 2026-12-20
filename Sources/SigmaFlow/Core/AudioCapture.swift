@@ -5,28 +5,34 @@ import Synchronization
 
 /// Microphone capture with on-the-fly conversion to whatever format the speech engine wants.
 ///
-/// The tap runs on a real-time audio thread, so everything it touches lives behind
-/// `nonisolated(unsafe)` and is only ever mutated from that one thread.
+/// The microphone is a `MicrophoneInput`: Core Audio's input unit opened on one device, so a
+/// Bluetooth headset that is the system's input is never touched while the Mac's own mic
+/// records (20 Dec 2026; AVAudioEngine dropped AirPods into call mode at every press and held
+/// them there while idle, see `MicrophoneInput`). It hands over about 0.1 s at a time on
+/// `queue`, a serial queue off the real-time thread; the converter and `handle` run there.
+/// Between runs the input is kept stopped, on its one device, so the next press starts in about
+/// 0.1 s rather than after a second of silence (see `MicrophoneInput`).
 ///
-/// **A device change reopens the microphone.** When AirPods connect (or anything else changes
-/// the system's audio setup) AVAudioEngine stops itself and posts
-/// `AVAudioEngineConfigurationChange`; nothing restarts it. On 26 Nov 2026 that happened 0.1 s
-/// into a 100 s dictation and the whole of it reached the model as nothing. The engine is now
-/// reopened on that notice, on the chosen microphone again, and `secondsSinceAudio` lets the
-/// controller notice a stall the notice didn't announce.
+/// **A device change reopens the microphone.** On 26 Nov 2026 AirPods connecting stopped the
+/// old engine 0.1 s into a 100 s dictation and the whole of it reached the model as nothing.
+/// The microphone that goes away or changes its rate is reopened, on the microphone
+/// `MicrophoneDevices.captureDevice` picks then; a new system input reopens only when that
+/// pick changes. `secondsSinceAudio` lets the controller notice a stall nothing announced.
 ///
-/// **A microphone that won't start gets a new engine** (5 Dec 2026). The engine lives for the
-/// app's whole run, and when AirPods reconnected it kept the device it had built around them;
-/// every press after that failed in `engine.start()` with CoreAudio error 35, and the overlay
-/// showed "com.apple.coreaudio.avfaudio error 35" until SigmaFlow was restarted. A failed start
-/// now throws the engine away, builds a fresh one on the current devices and tries once more.
+/// **A microphone that won't start gets one more try** (5 Dec 2026). After AirPods
+/// reconnected, every press failed with CoreAudio error 35 until a relaunch. A failed start
+/// throws the input away, builds a new one on the devices as they are now, and tries once more.
 ///
 /// **What the microphone sent is measured** (8 Dec 2026). Every run keeps its peak, its
 /// average level and how long it ran as exact digital silence, so `report` can tell a mic that
 /// sent nothing (a muted filter, AirPods mid-switch) from a person who said nothing, and the
 /// log says which. Real microphones never reach -100 dBFS: a quiet room sits near -70.
 final class AudioCapture: @unchecked Sendable {
-    private var engine = AVAudioEngine()
+    /// The microphone, open during a run and kept stopped between runs for the next one.
+    private var input: MicrophoneInput?
+    /// Where the microphone's chunks are converted and handed on, in order.
+    private let queue = DispatchQueue(label: "com.grj.sigmaflow.capture", qos: .userInteractive)
+    /// Touched on `queue`, or on the main thread while no input is open.
     private nonisolated(unsafe) var converter: AVAudioConverter?
     private nonisolated(unsafe) var outputFormat: AVAudioFormat?
     private var isRunning = false
@@ -37,16 +43,15 @@ final class AudioCapture: @unchecked Sendable {
     private static let reopenLimit = 8
     /// When the last buffer arrived from the microphone (or the capture opened).
     private let lastAudio = Mutex(Date.distantPast)
-    /// What the microphone sent this run. Written on the audio thread, read on the main one.
+    /// What the microphone sent this run. Written on `queue`, read on the main thread.
     private let stats = Mutex(Stats())
-    private var configObserver: (any NSObjectProtocol)?
 
-    /// Called on the audio thread with each converted buffer.
+    /// Called on `queue` with each converted buffer.
     private nonisolated(unsafe) var onBuffer: (@Sendable (AudioChunk) -> Void)?
-    /// Called on the audio thread with a 0…1 RMS level, for the HUD waveform.
+    /// Called on `queue` with a 0…1 RMS level, for the HUD waveform.
     private nonisolated(unsafe) var onLevel: (@Sendable (Float) -> Void)?
 
-    /// The microphone wouldn't start, even on a fresh engine. Says so in words, for the overlay.
+    /// The microphone wouldn't start, even on a second try. Says so in words, for the overlay.
     struct StartFailure: LocalizedError {
         let underlying: any Error
         var errorDescription: String? {
@@ -56,6 +61,8 @@ final class AudioCapture: @unchecked Sendable {
 
     /// Below this a buffer's loudest sample counts as digital silence: -100 dBFS.
     static let digitalSilence: Float = 1e-5
+    /// Seconds of audio handed on at a time, as AVAudioEngine's taps did.
+    private static let chunkSeconds = 0.1
 
     private struct Stats {
         var openedAt = Date()
@@ -109,49 +116,6 @@ final class AudioCapture: @unchecked Sendable {
         stats.withLock { $0.silentRun }
     }
 
-    init() {
-        observeConfiguration()
-    }
-
-    private func observeConfiguration() {
-        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
-        configObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self] _ in
-            self?.reopen(reason: "the audio device changed")
-        }
-    }
-
-    /// Replaces the engine with a new one, built on the devices as they are now.
-    private func rebuildEngine() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        engine = AVAudioEngine()
-        observeConfiguration()
-    }
-
-    /// Opens the microphone; a failure gets one more try on a fresh engine.
-    private func openWithFreshEngineIfNeeded(outputFormat: AVAudioFormat) throws {
-        do {
-            try open(outputFormat: outputFormat)
-        } catch {
-            Log.audio.error("capture: start failed (\(error.localizedDescription, privacy: .public)), trying a fresh engine")
-            rebuildEngine()
-            do {
-                try open(outputFormat: outputFormat)
-                Log.audio.info("capture: started on a fresh engine")
-            } catch {
-                Log.audio.error("capture: fresh engine failed too (\(error.localizedDescription, privacy: .public))")
-                rebuildEngine()
-                throw StartFailure(underlying: error)
-            }
-        }
-    }
-
-    deinit {
-        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
-    }
-
     /// Seconds since the microphone last delivered audio. Buffers keep coming through silence,
     /// so a long gap means the capture itself has stopped.
     var secondsSinceAudio: TimeInterval {
@@ -173,14 +137,14 @@ final class AudioCapture: @unchecked Sendable {
         reopens = 0
         stats.withLock { $0 = Stats() }
 
-        try openWithFreshEngineIfNeeded(outputFormat: outputFormat)
+        try openWithRetry(outputFormat: outputFormat)
         isRunning = true
     }
 
-    /// Stops and opens the microphone again, keeping the run's callbacks. Called on a device
-    /// change, and by the controller when no audio has arrived for a while.
-    /// `fresh` builds a new engine first: a voice filter macOS attached to the old one can go
-    /// on sending silence (30 Nov 2026) until the app's audio is set up from scratch.
+    /// Closes and opens the microphone again, keeping the run's callbacks. Called on a device
+    /// change, and by the controller when no audio or only digital silence has arrived for a
+    /// while. Every open is a new input unit; `fresh` is kept for the controller's wording
+    /// (a voice filter macOS attached to the old one sent silence on 30 Nov 2026).
     func reopen(reason: String, fresh: Bool = false) {
         guard isRunning, let outputFormat else { return }
         guard reopens < Self.reopenLimit else {
@@ -188,81 +152,19 @@ final class AudioCapture: @unchecked Sendable {
             return
         }
         reopens += 1
-        if fresh {
-            rebuildEngine()
-        } else {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
+        close(keeping: false)
         stats.withLock { $0.silentRun = 0 }
         do {
-            try openWithFreshEngineIfNeeded(outputFormat: outputFormat)
+            try openWithRetry(outputFormat: outputFormat)
             Log.audio.notice("capture reopened: \(reason, privacy: .public)")
         } catch {
             Log.audio.error("capture: couldn't reopen (\(reason, privacy: .public)): \(error.localizedDescription)")
         }
     }
 
-    /// Points the input at the chosen microphone, builds the converter for its format, and
-    /// starts the engine with the tap installed.
-    private func open(outputFormat: AVAudioFormat) throws {
-        let input = engine.inputNode
-
-        // Point the input node at the chosen microphone before reading its format —
-        // switching devices changes the native sample rate. A missing device (unplugged
-        // since it was picked) falls back to Automatic rather than failing. Asked at every
-        // open, so AirPods connecting mid-run still leave the Mac's own mic in use.
-        microphoneName = MicrophoneDevices.describeCapture(chosen: inputDeviceUID)
-        if let captureUID = MicrophoneDevices.captureUID(chosen: inputDeviceUID) {
-            if var deviceID = MicrophoneDevices.audioDeviceID(forUID: captureUID),
-               let unit = input.audioUnit {
-                let status = AudioUnitSetProperty(
-                    unit,
-                    kAudioOutputUnitProperty_CurrentDevice,
-                    kAudioUnitScope_Global,
-                    0,
-                    &deviceID,
-                    UInt32(MemoryLayout<AudioDeviceID>.size)
-                )
-                if status != noErr {
-                    Log.audio.error("couldn't select microphone (\(status)) — using system default")
-                }
-            } else {
-                Log.audio.info("selected microphone not connected — using system default")
-            }
-        }
-
-        let nativeFormat = input.outputFormat(forBus: 0)
-        // Mid-switch, a device can report no format at all; a tap on it would throw.
-        guard nativeFormat.sampleRate > 0, nativeFormat.channelCount > 0 else {
-            throw NSError(domain: "AudioCapture", code: -1, userInfo: [
-                NSLocalizedDescriptionKey: "The microphone isn\u{2019}t ready.",
-            ])
-        }
-
-        converter = nativeFormat == outputFormat
-            ? nil
-            : AVAudioConverter(from: nativeFormat, to: outputFormat)
-
-        input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 2048, format: nativeFormat) { [weak self] buffer, _ in
-            self?.handle(buffer)
-        }
-
-        engine.prepare()
-        try engine.start()
-        lastAudio.withLock { $0 = Date() }
-        Log.audio.info("capture started — native \(nativeFormat.sampleRate)Hz → engine \(outputFormat.sampleRate)Hz")
-    }
-
-    /// Stops the run and lets go of the microphone completely. A stopped engine keeps its
-    /// input node, which follows the system's default input: when AirPods connected and became
-    /// it, macOS rebuilt that idle node on their mic and put them in call mode, and every app's
-    /// sound played at call quality until the next dictation (found 19 Dec 2026, 8 of 8 call
-    /// mode switches in three days). A fresh engine with its input never touched holds nothing.
     func stop() {
         guard isRunning else { return }
-        rebuildEngine()
+        close(keeping: true)
         isRunning = false
         converter = nil
         onBuffer = nil
@@ -270,8 +172,78 @@ final class AudioCapture: @unchecked Sendable {
         Log.audio.info("capture stopped")
     }
 
-    // MARK: - Audio thread
+    /// Opens the microphone; a failure gets one more try on a new input unit.
+    private func openWithRetry(outputFormat: AVAudioFormat) throws {
+        do {
+            try open(outputFormat: outputFormat)
+        } catch {
+            Log.audio.error("capture: start failed (\(error.localizedDescription, privacy: .public)), trying again")
+            close(keeping: false)
+            do {
+                try open(outputFormat: outputFormat)
+                Log.audio.info("capture: started on the second try")
+            } catch {
+                Log.audio.error("capture: second try failed too (\(error.localizedDescription, privacy: .public))")
+                close(keeping: false)
+                throw StartFailure(underlying: error)
+            }
+        }
+    }
 
+    /// Opens the microphone `MicrophoneDevices.captureDevice` picks now, builds the converter
+    /// for its format, and starts it. Asked at every open, so AirPods connecting mid-run still
+    /// leave the Mac's own mic in use.
+    private func open(outputFormat: AVAudioFormat) throws {
+        guard let device = MicrophoneDevices.captureDevice(chosen: inputDeviceUID) else {
+            throw MicrophoneInput.Failure(message: "No microphone is connected.")
+        }
+        microphoneName = MicrophoneDevices.describe(device)
+        let input: MicrophoneInput
+        if let kept = self.input, kept.deviceID == device, kept.isReusable {
+            input = kept
+        } else {
+            self.input = nil
+            input = try MicrophoneInput(
+                deviceID: device, chunkSeconds: Self.chunkSeconds, queue: queue
+            ) { [weak self] buffer in
+                self?.handle(buffer)
+            }
+            input.onDeviceChange = { [weak self, weak input] change in
+                guard let self, let input, self.input === input else { return }
+                self.deviceChanged(change, on: input)
+            }
+            self.input = input
+        }
+        let nativeFormat = input.format
+        converter = nativeFormat == outputFormat
+            ? nil
+            : AVAudioConverter(from: nativeFormat, to: outputFormat)
+        try input.start()
+        lastAudio.withLock { $0 = Date() }
+        Log.audio.info("capture started on \(self.microphoneName, privacy: .public): native \(nativeFormat.sampleRate)Hz → engine \(outputFormat.sampleRate)Hz")
+    }
+
+    /// Stops the microphone and waits for its last chunks to be handed on, so nothing from it
+    /// runs after this returns. `keeping` holds on to the stopped input for the next run;
+    /// otherwise the next open builds a new one.
+    private func close(keeping: Bool) {
+        input?.stop()
+        if !keeping { input = nil }
+        queue.sync {}
+    }
+
+    /// A new system input matters only if it changes which microphone this run should use.
+    private func deviceChanged(_ change: MicrophoneInput.Change, on input: MicrophoneInput) {
+        if change == .defaultInput,
+           MicrophoneDevices.captureDevice(chosen: inputDeviceUID) == input.deviceID {
+            return
+        }
+        reopen(reason: change.reason)
+    }
+
+    // MARK: - On `queue`
+
+    /// `buffer` is the input's own copy, so it can be handed on as it is.
     private func handle(_ buffer: AVAudioPCMBuffer) {
         lastAudio.withLock { $0 = Date() }
         measure(buffer)
@@ -279,12 +251,8 @@ final class AudioCapture: @unchecked Sendable {
 
         guard let outputFormat else { return }
 
-        // AVAudioEngine reuses the tap's buffer as soon as this returns, so the engine
-        // must never see it directly — copy when no conversion would otherwise allocate.
         guard let converter else {
-            if let copy = Self.copy(buffer) {
-                onBuffer?(AudioChunk(buffer: copy))
-            }
+            onBuffer?(AudioChunk(buffer: buffer))
             return
         }
 
@@ -342,36 +310,7 @@ final class AudioCapture: @unchecked Sendable {
         }
     }
 
-    /// Deep-copies a tap buffer into storage we own.
-    private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
-        guard buffer.frameLength > 0,
-              let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength)
-        else { return nil }
-
-        copy.frameLength = buffer.frameLength
-        let channels = Int(buffer.format.channelCount)
-        let frames = Int(buffer.frameLength)
-
-        if let source = buffer.floatChannelData, let destination = copy.floatChannelData {
-            for channel in 0..<channels {
-                destination[channel].update(from: source[channel], count: frames)
-            }
-        } else if let source = buffer.int16ChannelData, let destination = copy.int16ChannelData {
-            for channel in 0..<channels {
-                destination[channel].update(from: source[channel], count: frames)
-            }
-        } else if let source = buffer.int32ChannelData, let destination = copy.int32ChannelData {
-            for channel in 0..<channels {
-                destination[channel].update(from: source[channel], count: frames)
-            }
-        } else {
-            return nil
-        }
-
-        return copy
-    }
-
-    /// One-shot flag. Only touched from the audio thread inside a synchronous call.
+    /// One-shot flag. Only touched on `queue` inside a synchronous call.
     private final class Latch: @unchecked Sendable {
         private var fired = false
         /// - Returns: the value *before* this call, then latches to `true`.
