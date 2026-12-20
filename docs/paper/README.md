@@ -256,3 +256,7 @@ Square since 28 Nov 2026.
   and 87 Version layers read 1.3.12. In Explorations, the side panel's REC dots are gone from
   "Browser extension version 1" (its panel was already black); the picks live on "10 Dec list"
   and "Double-click to edit", the options on their Archive pages.
+- 20 Dec 2026 (1.3.13), nothing drawn changes: the release is the microphone opened by device,
+  so AirPods never drop to call mode, and the start and stop ticks played through the system's
+  sound player. The Cover and 84 Version layers read 1.3.13, the Updates card's own version on
+  Your data / Default and Updates too.
