@@ -1,7 +1,7 @@
 # Privacy
 
 SigmaFlow runs on your Mac. It has no account, no server of its own and no analytics. This
-page covers the SigmaFlow app and the SigmaFlow browser extension.
+page covers the SigmaFlow app, the SigmaFlow browser extension and the SigmaFlow website.
 
 ## The browser extension
 
@@ -67,6 +67,20 @@ Settings, Connections.
 
 SigmaFlow never sells, shares or uses any of this for advertising, and nobody at SigmaFlow
 can see it.
+
+## The website
+
+The website lets you try SigmaFlow before you download it: hold Right ⌘ and talk, and what you
+said is typed on the page.
+
+- **While you hold the key.** The page asks your browser for the microphone and turns what you
+  say into words with the browser's own speech recognition, because a web page can't run
+  SigmaFlow's models. Your browser decides where that happens: Chrome sends the sound to
+  Google to be turned into words, and Safari uses Apple's speech recognition, under that
+  company's terms. The SigmaFlow app does this on your Mac instead.
+- **What the page keeps.** Nothing. The words stay on the page until you leave it. The only
+  thing saved is whether you picked the light or the dark look, in your browser.
+- The website has no analytics and no cookies, and sends what you say nowhere else.
 
 ## Questions
 

@@ -1,0 +1,221 @@
+/* SigmaFlow's website: one screen that teaches its own keys. Drawn in Paper, "SigmaFlow Website",
+   page "Website, keyboard hero, brutal and plain (27 Dec 2026)". */
+
+@font-face { font-family: "Pixel"; src: url("assets/fonts/GeistPixel-Square.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.otf") format("opentype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "GeistMono"; src: url("assets/fonts/GeistMono-Medium.otf") format("opentype"); font-weight: 500; font-display: swap; }
+
+:root {
+  --sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --pixel: "Pixel", ui-monospace, Menlo, monospace;
+  --mono: "GeistMono", ui-monospace, Menlo, monospace;
+  --side: 48px;
+}
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --ink: #FFFFFF; --ink-2: #A1A1A1; --placeholder: #8F8F8F;
+  --field-line: #333333; --quiet: #5C5C5C;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #FFFFFF; --ink: #000000; --ink-2: #6E6E6E; --placeholder: #8F8F8F;
+  --field-line: #D4D4D4; --quiet: #A1A1A1;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  isolation: isolate;
+  min-height: 100vh; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+
+/* The ASCII trail sits behind everything (Gokul's CSS, as given). */
+.ascii-trail { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 24px var(--side); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { width: 32px; height: 32px; display: block; }
+.wordmark { font-family: var(--pixel); font-size: 22px; line-height: 24px; letter-spacing: -.01em; }
+.links { display: flex; align-items: center; gap: 28px; }
+.links a { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
+.links .github { color: var(--ink-2); }
+.links .download { font-weight: 500; gap: 7px; }
+.links svg { display: block; fill: currentColor; }
+.links a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+
+/* The field: the headline is a text box, the cursor at its start, the placeholder in grey. */
+.words { padding: 24px var(--side) 0; display: flex; flex-direction: column; gap: 16px; transition: opacity .25s; }
+.listening .words { opacity: .22; }
+.sent { display: none; align-items: baseline; gap: 14px; max-width: 1100px; color: var(--ink-2); }
+.sent.on { display: flex; }
+.sent b { font: 500 12px/16px var(--mono); letter-spacing: .06em; flex-shrink: 0; }
+.sent span { font-size: 15px; line-height: 22px; }
+.field {
+  margin: 0; padding-bottom: 14px; border-bottom: 1px solid var(--field-line);
+  font-family: var(--pixel); font-weight: 400; font-size: 88px; line-height: 92px; letter-spacing: -.03em;
+  color: var(--ink); min-height: 107px;
+}
+.field .placeholder { color: var(--placeholder); }
+.field.long { font-size: 44px; line-height: 50px; letter-spacing: -.02em; min-height: 115px; }
+.caret {
+  display: inline-block; width: 4px; height: .9em; margin: 0 10px 0 0; vertical-align: -.08em;
+  background: var(--ink); animation: blink 1.1s steps(1) infinite;
+}
+.field .typed + .caret { margin: 0 0 0 4px; }
+.field.long .caret { width: 3px; }
+@keyframes blink { 50% { opacity: 0; } }
+.sub { margin: 0; font-size: 20px; line-height: 28px; color: var(--ink-2); max-width: 1160px; }
+.sub.next { color: var(--ink); }
+.cta { display: none; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.cta.on { display: flex; }
+.cta a { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 20px; line-height: 28px; text-decoration: underline; text-underline-offset: 5px; }
+.cta a svg { fill: currentColor; align-self: center; }
+.cta span { font-size: 17px; line-height: 24px; color: var(--ink-2); }
+
+/* The stage: the HUD's room above the keyboard, the keyboard, and the pointers under it. */
+/* The keyboard keeps componentry's geometry (800 to 1024 wide); on a short window demo.js
+   scales it down as a whole (zoom) so the page fits without scrolling. */
+.stage { position: relative; display: flex; justify-content: center; padding: 126px var(--side) 56px; }
+.board { width: clamp(800px, 100vw - 96px, 1024px); }
+.hud-slot { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% - 102px); }
+/* The end: the sent line and the download row take the room the pointers had. */
+.end .stage { padding-top: 100px; }
+.end .hud-slot { bottom: calc(100% - 78px); }
+.pointer {
+  position: absolute; width: 160px; margin-left: -80px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font: 500 12px/16px var(--mono); letter-spacing: .06em; text-transform: uppercase; transition: left .25s, opacity .2s;
+}
+.pointer svg { display: block; fill: var(--ink); }
+.stage > .phone-key, .stage > .pointer.phone { display: none; }
+/* ?demo= states are drawn still, for screenshots. */
+.still *, .still *::before, .still *::after { transition: none !important; animation: none !important; }
+
+/* Footer and theme switch */
+.foot { margin-top: auto; padding: 0 var(--side) 30px; display: flex; gap: 20px; font-size: 13px; line-height: 16px; }
+.foot a { color: var(--quiet); }
+.foot a:hover { color: var(--ink-2); }
+.theme { position: fixed; right: 26px; bottom: 26px; width: 28px; height: 28px; padding: 6px; border: 0; background: none; cursor: pointer; color: var(--quiet); }
+.theme:hover { color: var(--ink-2); }
+.theme svg { display: block; }
+
+/* ---------- componentry MacKeyboard, class for class (see keyboard.js) ---------- */
+.mk { color: inherit; font-family: var(--sans); }
+.mk-full {
+  display: flex; width: 100%; min-width: 800px; max-width: 1024px; flex-shrink: 0; flex-direction: column; gap: 8px;
+  border-radius: 1.5rem; padding: 12px; background: #E5E5E5; border: 1px solid #D4D4D4;
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,.25);
+}
+.mk-isolated {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 1.5rem; padding: 12px; height: 150px;
+  background: #E5E5E5; border: 1px solid #D4D4D4; box-shadow: 0 25px 50px -12px rgba(0,0,0,.25);
+}
+.mk-isolated .mk-wrap { height: 100%; }
+.mk-row { display: flex; width: 100%; gap: 6px; }
+.mk-wrap { min-width: 0; align-self: stretch; }
+.mk-key {
+  position: relative; display: flex; height: 100%; width: 100%; min-width: 0; user-select: none; -webkit-user-select: none;
+  flex-direction: column; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px;
+  background: #FFFFFF;
+  box-shadow: inset 0 -2px 1px rgba(0,0,0,.05), inset 0 1px 1px rgba(255,255,255,1), 0 1px 1px rgba(0,0,0,.1);
+  transition: all .1s;
+}
+.mk-key.is-active, .mk-key:active { transform: translateY(1px) scale(.98); box-shadow: none; }
+:root[data-theme="dark"] .mk-full, :root[data-theme="dark"] .mk-isolated { background: #171717; border-color: #262626; }
+:root[data-theme="dark"] .mk-key {
+  background: #262626;
+  box-shadow: inset 0 -2px 1px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.05), 0 1px 1px rgba(0,0,0,.5);
+}
+:root[data-theme="dark"] .mk-key.is-active, :root[data-theme="dark"] .mk-key:active { box-shadow: none; }
+.mk-iconkey { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: 8px 0; }
+.mk-icon15 { font-size: 15px; line-height: 0; }
+.mk-i4 { width: 16px; height: 16px; }
+.mk-i3 { width: 12px; height: 12px; }
+.mk-iconlabel { font-size: 7px; line-height: 1; opacity: .6; font-weight: 500; }
+.mk-dual { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: 8px 0; }
+.mk-sub { font-size: 12px; line-height: 16px; font-weight: 400; opacity: .6; }
+.mk-main { font-size: 14px; line-height: 20px; font-weight: 500; }
+.mk-letter { font-size: 18px; line-height: 28px; font-weight: 500; }
+.mk-word { font-size: 12px; line-height: 16px; font-weight: 500; }
+.mk-esc { font-size: 10px; align-items: flex-start; padding-left: 12px; }
+.mk-start { align-items: flex-start; padding-left: 12px; font-size: 12px; line-height: 16px; }
+.mk-end { align-items: flex-end; padding-right: 8px; font-size: 12px; line-height: 16px; }
+.mk-capslabel { z-index: 10; margin-top: 2px; }
+.mk-capsdot { position: absolute; left: 8px; top: 8px; width: 6px; height: 6px; border-radius: 9999px; background: rgba(23,23,23,.2); transition: background-color .15s; }
+.mk-caps:active .mk-capsdot { background: #22C55E; }
+:root[data-theme="dark"] .mk-capsdot { background: rgba(255,255,255,.2); }
+.mk-mod-left { align-items: flex-end; padding-right: 4px; padding-bottom: 4px; }
+.mk-mod-right { align-items: flex-end; padding-left: 4px; padding-bottom: 4px; }
+.mk-tl { position: absolute; top: 8px; left: 8px; }
+.mk-tr { position: absolute; top: 8px; right: 8px; }
+.mk-isolated .mk-tl { top: 12px; left: 12px; width: 20px; height: 20px; }
+.mk-isolated .mk-tr { top: 12px; right: 12px; width: 20px; height: 20px; }
+.mk-arrows { display: grid; height: 100%; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 6px; padding-left: 2px; }
+.mk-arrows > .mk-wrap { aspect-ratio: auto !important; height: 100%; }
+.mk-hfull { height: 100%; }
+.mk-updown { display: flex; height: 100%; min-height: 0; flex-direction: column; gap: 6px; }
+.mk-updown > .mk-wrap { flex: 1 !important; }
+.mk-arrowsmall { min-height: 0 !important; align-items: center; justify-content: center; padding: 0; border-radius: 4px !important; box-shadow: 0 1px 0 1px rgba(0,0,0,.1) !important; }
+.mk-arrowsmall.is-active, .mk-arrowsmall:active { box-shadow: none !important; }
+
+/* ---------- SigmaFlow's HUD, as the app draws it (HUDView; Paper Overlay kit) ---------- */
+.hud {
+  width: 440px; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-radius: 12px;
+  background: rgba(16,16,16,.62); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  border: 1px solid rgba(255,255,255,.2); box-shadow: 0 12px 32px rgba(0,0,0,.55);
+  color: #EDEDED; font-family: var(--pixel);
+  opacity: 0; transform: translateY(6px); transition: opacity .18s, transform .18s; pointer-events: none;
+}
+.hud.on { opacity: 1; transform: none; }
+.hud-row { display: flex; align-items: center; gap: 14px; padding-bottom: 2px; }
+.hud-glyph { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.hud-glyph svg, .hud-dot { width: 12px; height: 12px; display: block; }
+.hud-dot { display: flex; align-items: center; justify-content: center; }
+.hud-dot::after { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #EDEDED; }
+.hud-label { font-size: 12px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; }
+.hud-time { font-size: 13px; line-height: 17px; color: #A1A1A1; font-variant-numeric: tabular-nums; }
+.hud-meter { display: flex; align-items: center; gap: 3px; height: 16px; }
+.hud-meter i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.18); }
+.hud-meter i.on { background: #32D74B; }
+.hud-words { font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
+.hud-words .new { animation: word-in .3s ease-out; }
+@keyframes word-in { from { opacity: 0; filter: blur(3px); } }
+.hud.writing .hud-time { color: #8F8F8F; }
+.hud.writing .hud-words { color: #A1A1A1; }
+.hud.notice .hud-time, .hud.notice .hud-meter { display: none; }
+.hud.notice .hud-words { font-size: 15px; line-height: 20px; }
+
+/* ---------- Phone: no Right ⌘, so one key on the screen to press and hold ---------- */
+@media (max-width: 880px), (hover: none) and (pointer: coarse) {
+  :root { --side: 24px; }
+  .top { padding: 20px var(--side); }
+  .brand img { width: 28px; height: 28px; }
+  .wordmark { font-size: 20px; }
+  .links .github span, .links .download { display: none; }
+  .words { padding-top: 28px; gap: 14px; }
+  .field { font-size: 40px; line-height: 44px; letter-spacing: -.02em; padding-bottom: 12px; min-height: 0; }
+  .field.long { font-size: 28px; line-height: 34px; }
+  .caret { width: 3px; margin-right: 6px; }
+  .sub { font-size: 16px; line-height: 24px; }
+  .cta a { font-size: 17px; }
+  .stage { flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding: 120px var(--side) 96px; }
+  .board, .pointer.desk { display: none; }
+  .stage > .phone-key { display: inline-flex; touch-action: none; cursor: pointer; }
+  .stage > .pointer.phone { position: static; margin: 0; display: flex; }
+  .stage, .end .stage { padding-top: 40px; padding-bottom: 96px; }
+  .hud-slot, .end .hud-slot { position: static; transform: none; width: 100%; display: flex; justify-content: center; margin-bottom: 10px; }
+  .hud { width: 100%; max-width: 440px; }
+  .foot { display: none; }
+  .theme { right: 16px; bottom: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret { animation: none; }
+  .hud, .words, .pointer, .mk-key { transition: none; }
+  .hud-words .new { animation: none; }
+}

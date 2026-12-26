@@ -1373,28 +1373,40 @@ recreate either.
 
 ### Website
 
-14 Nov 2026, live at <https://itsgrj.github.io/SigmaFlow/> (GitHub Pages, free; a domain can be
-added later without breaking the link). Gokul picked the light look after a dark one and an
-app-styled first draft were turned down. Source is `site/`: `index.html` (the page),
-`scenes.css` and `scenes.js` (the demos), `apps/` (app icons). `site/build.sh` assembles it with
-the fonts, the painting and two README pictures copied from where the app keeps them, so nothing
-is stored twice; `make site` builds it into the build cache, `make site-preview` serves it on
-localhost:8765, and `.github/workflows/pages.yml` publishes it on every push to main that touches
-`site/` or `docs/readme/`. Never publish `docs/` itself: every mockup would get an indexed URL.
+14 Nov 2026, live at <https://itsgrj.github.io/SigmaFlow/> (GitHub Pages, free). **Rebuilt on
+27 Dec 2026 as one screen that teaches its own keys**, from the Paper file "SigmaFlow Website",
+page "Website, keyboard hero, brutal and plain (27 Dec 2026)" (boards 1 to 8, light, notices,
+phone; build only what is drawn there). `site/build.sh` copies the files with the fonts and the
+icon; `make site` builds into the build cache, `make site-preview` serves it on localhost:8765,
+and `.github/workflows/pages.yml` publishes on every push to main that touches `site/`. Never
+publish `docs/` itself: every mockup would get an indexed URL.
 
-- **The page is a website, the app lives inside screens.** Readable Geist Sans for everything
-  read at length, Geist Pixel only for headlines, numbers and the wordmark. SigmaFlow's own look
-  (glass, pixel type, the painting) appears only inside a framed Mac screen. Gokul: the first
-  draft, where the whole page looked like the app, was unreadable and you could not tell page from
-  app.
-- **Every demo shows the real app** (Gokul, emphatically): Slack that looks like Slack, Gmail in
-  Chrome, Cursor, Claude Code in Terminal, Apple Notes, Google Meet, Google Slides, Claude Desktop,
-  with real icons in the Dock and the keyboard of apps. Generic grey windows are what he rejected.
-  SigmaFlow's overlays in them (REC card, Autowrite, ADDING TO DICTIONARY, Record this meeting?,
-  the notes card) follow the app's real ones; redraw them when the app's change.
-- **Icons**: installed apps exported from this Mac, web apps from their official logos or Simple
-  Icons, made into Mac-style tiles. The footer says the logos belong to their owners.
-- The before and after sentences are written by hand; check them with `--cleanup-check`.
+- **No build step, no libraries.** `index.html`, `site.css`, `keyboard.js`, `ascii-trail.js`,
+  `demo.js`. `site/linear.html` and `scenes.*` are the earlier draft, kept but unlinked.
+- **The keyboard is componentry.dev's MacKeyboard** (MIT, `site/vendor/componentry-LICENSE.txt`),
+  ported class for class from its React and Tailwind source into `keyboard.js` and the `.mk`
+  rules. Keep it exact (Gokul asked twice): its quirks stay, such as bottom-row modifiers that
+  show only their icon and a caps lock key that never lights. The one addition is the pointer
+  under it, outside the component. Dark by default, as componentry's site shows it.
+- **The headline is a text field.** The try-it follows the app's key grammar: a hold types on
+  release, under 300 ms is a tap, two taps within 350 ms go hands free until the next tap, Right
+  ⌥ at release (or let go in the last 250 ms) is Power mode and sends, Esc cancels. While
+  listening, the field steps back and the app's own HUD (REC, LOCKED, REC IN POWER MODE,
+  WRITING, notices) shows above the keyboard. After each step the line under the field names the
+  next key and the pointer moves to it; the demo ends at Power mode with the download. Autowrite
+  and styles are named, not demoed: a static page has no AI model.
+- **Speech is the browser's own** (Web Speech API): Chrome sends the sound to Google, Safari to
+  Apple, Firefox has none (NOT IN THIS BROWSER). PRIVACY.md's "The website" says so; keep it
+  true. The page keeps nothing but the theme choice.
+- **The background is Gokul's `asciiTrail`, used as it is** (`ascii-trail.js`, standard
+  settings). Text on the page carries `data-ascii-clear`; `demo.js` sends a scroll event when
+  text changes size so the trail's mask follows.
+- **Phone**: one on-screen Right ⌘ to press and hold, then "open this page on your Mac".
+- **Short windows**: the keyboard keeps componentry's 800 to 1024 px and is scaled as one piece
+  (`zoom`, down to 0.6), measured on load and resize only.
+- **Check a change** with `index.html?demo=STATE` (idle, listening, holding, writing, typed,
+  handsfree, typed2, power, sent, blocked, unsupported, nothing; `&theme=light`), screenshotted
+  with Playwright's headless shell. Real speech can only be checked in a real browser.
 
 ## Design system
 
