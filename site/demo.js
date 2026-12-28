@@ -66,6 +66,7 @@
   function showHUD(state, words, label) {
     clearTimeout(noticeTimer);
     hud.el.className = 'hud on ' + state;
+    root.classList.add('hud-on');
     hud.glyph.innerHTML = { listening: glyphs.dot, power: glyphs.dot, locked: glyphs.lock, writing: glyphs.busy, notice: glyphs.warning }[state];
     hud.label.textContent = label || { listening: 'REC', power: 'REC IN POWER MODE', locked: 'LOCKED', writing: 'WRITING' }[state];
     if (state === 'writing' || state === 'notice') setMeter(0);
@@ -84,7 +85,7 @@
     const lit = Math.round(Math.min(1, level) * 14);
     hud.dots.forEach((d, i) => d.classList.toggle('on', i < lit));
   }
-  function hideHUD() { clearTimeout(noticeTimer); hud.el.classList.remove('on'); hud.shown = ''; }
+  function hideHUD() { clearTimeout(noticeTimer); hud.el.classList.remove('on'); root.classList.remove('hud-on'); hud.shown = ''; }
   function notice(label, words) {
     showHUD('notice', words, label);
     noticeTimer = setTimeout(hideHUD, 4000);
