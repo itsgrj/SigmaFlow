@@ -1438,8 +1438,9 @@ publish `docs/` itself: every mockup would get an indexed URL.
 - **Short windows**: the keyboard keeps componentry's 800 to 1024 px and is scaled as one piece
   (`zoom`, down to 0.6), measured on load and resize only. Under 820 px tall (28 Dec 2026, Paper
   boards S1 and S2) the HUD gives up its own 126 px room and floats over the foot of the field,
-  which dims whenever a HUD shows (`hud-on`, notices too), so a 1280×700 window fits at the
-  first step. Later steps, whose line under the field wraps, still scroll a little there.
+  which dims whenever a HUD shows (`hud-on`, notices too), so a 1280×700 window fits every
+  step but the end, which scrolls about 40 px there (checked live; a `file://` load lacks the
+  web fonts, wraps the line under the field and reads worse).
 - **Check a change** with `index.html?demo=STATE` (idle, listening, holding, writing, typed,
   handsfree, typed2, power, sent, blocked, unsupported, nothing; `&theme=light`), screenshotted
   with Playwright's headless shell. Real speech can only be checked in a real browser.
