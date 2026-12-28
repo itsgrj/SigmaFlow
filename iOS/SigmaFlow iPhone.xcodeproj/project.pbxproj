@@ -1,0 +1,256 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5F1A00000000000000000101 /* MeetingNaming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F1A00000000000000000001 /* MeetingNaming.swift */; };
+		5F1A00000000000000000102 /* GeistPixel-Square.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5F1A00000000000000000002 /* GeistPixel-Square.ttf */; };
+		5F1A00000000000000000103 /* GeistMono-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 5F1A00000000000000000003 /* GeistMono-Regular.otf */; };
+		5F1A00000000000000000104 /* background-colour.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5F1A00000000000000000004 /* background-colour.jpg */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5F1A00000000000000000001 /* MeetingNaming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MeetingNaming.swift; path = ../Sources/SigmaFlow/Meetings/MeetingNaming.swift; sourceTree = SOURCE_ROOT; };
+		5F1A00000000000000000002 /* GeistPixel-Square.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "GeistPixel-Square.ttf"; path = "../Resources/Fonts/GeistPixel-Square.ttf"; sourceTree = SOURCE_ROOT; };
+		5F1A00000000000000000003 /* GeistMono-Regular.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "GeistMono-Regular.otf"; path = "../Resources/Fonts/GeistMono-Regular.otf"; sourceTree = SOURCE_ROOT; };
+		5F1A00000000000000000004 /* background-colour.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "background-colour.jpg"; path = "../Resources/background-colour.jpg"; sourceTree = SOURCE_ROOT; };
+		5F1A00000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5F1A00000000000000000010 /* SigmaFlow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SigmaFlow.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		5F1A00000000000000000020 /* SigmaFlowPhone */ = {isa = PBXFileSystemSynchronizedRootGroup; path = SigmaFlowPhone; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5F1A00000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5F1A00000000000000000040 = {
+			isa = PBXGroup;
+			children = (
+				5F1A00000000000000000020 /* SigmaFlowPhone */,
+				5F1A00000000000000000041 /* Shared with the Mac */,
+				5F1A00000000000000000005 /* Info.plist */,
+				5F1A00000000000000000042 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5F1A00000000000000000041 /* Shared with the Mac */ = {
+			isa = PBXGroup;
+			children = (
+				5F1A00000000000000000001 /* MeetingNaming.swift */,
+				5F1A00000000000000000002 /* GeistPixel-Square.ttf */,
+				5F1A00000000000000000003 /* GeistMono-Regular.otf */,
+				5F1A00000000000000000004 /* background-colour.jpg */,
+			);
+			name = "Shared with the Mac";
+			sourceTree = "<group>";
+		};
+		5F1A00000000000000000042 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F1A00000000000000000010 /* SigmaFlow.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5F1A00000000000000000050 /* SigmaFlow iPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F1A00000000000000000071 /* Build configuration list for PBXNativeTarget "SigmaFlow iPhone" */;
+			buildPhases = (
+				5F1A00000000000000000031 /* Sources */,
+				5F1A00000000000000000032 /* Frameworks */,
+				5F1A00000000000000000033 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5F1A00000000000000000020 /* SigmaFlowPhone */,
+			);
+			name = "SigmaFlow iPhone";
+			productName = SigmaFlow;
+			productReference = 5F1A00000000000000000010 /* SigmaFlow.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5F1A00000000000000000060 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = 5F1A00000000000000000070 /* Build configuration list for PBXProject "SigmaFlow iPhone" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5F1A00000000000000000040;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5F1A00000000000000000042 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5F1A00000000000000000050 /* SigmaFlow iPhone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5F1A00000000000000000033 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F1A00000000000000000102 /* GeistPixel-Square.ttf in Resources */,
+				5F1A00000000000000000103 /* GeistMono-Regular.otf in Resources */,
+				5F1A00000000000000000104 /* background-colour.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5F1A00000000000000000031 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F1A00000000000000000101 /* MeetingNaming.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5F1A00000000000000000080 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5F1A00000000000000000081 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5F1A00000000000000000082 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = SigmaFlow;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.grj.sigmaflow.iphone;
+				PRODUCT_NAME = SigmaFlow;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5F1A00000000000000000083 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = SigmaFlow;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.grj.sigmaflow.iphone;
+				PRODUCT_NAME = SigmaFlow;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5F1A00000000000000000070 /* Build configuration list for PBXProject "SigmaFlow iPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F1A00000000000000000080 /* Debug */,
+				5F1A00000000000000000081 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F1A00000000000000000071 /* Build configuration list for PBXNativeTarget "SigmaFlow iPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F1A00000000000000000082 /* Debug */,
+				5F1A00000000000000000083 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5F1A00000000000000000060 /* Project object */;
+}

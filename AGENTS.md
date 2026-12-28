@@ -4,6 +4,9 @@ Read this before changing anything. It is written for a coding agent picking the
 cold, and it is mostly a list of things that look wrong but aren't, plus things that look
 fine and will bite you.
 
+[CLAUDE.md](CLAUDE.md) holds the commands, the current architecture and every recent decision;
+read it too, whichever agent you are. Where the two disagree, CLAUDE.md is newer.
+
 ---
 
 ## What this is

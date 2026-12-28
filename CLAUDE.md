@@ -1268,6 +1268,34 @@ extension (background.js, content.js)  <- native messaging ->  sigmaflow-browser
   (the one-time card, the toolbar card in three states, Autowrite with the scan corners) and the
   component set Browser toolbar card. See docs/figma/README.md.
 
+### iPhone app
+
+21 Dec 2026, Paper Explorations "iPhone app, version 1: meetings, 1A 2A 3B 4A picked" (the
+options not taken are on its Archive page). Version 1 is Meetings only: record in the room, Record
+the big button at the foot (1A), the words shown as they're said (2A), transcribed on the phone like
+the Mac, each meeting sent over Wi-Fi to the running Mac app, which files it in ~/SigmaFlow/Meetings;
+the first send waits for Allow on the Mac (3B), and the phone keeps the sound as well as the words
+(4A). No iCloud. Keyboard dictation comes later; calls can't be recorded on iOS.
+
+- **Its own Xcode project, `iOS/SigmaFlow iPhone.xcodeproj`**, hand-written with a synchronized
+  folder (`iOS/SigmaFlowPhone/`): a new Swift file there is in the build with no project edit.
+  `make ios` builds for the simulator, `make ios-run` installs and launches it; derived data sits in
+  the build cache. Swift 6, main actor by default: anything the audio thread runs is made in a
+  `nonisolated` function (`PhoneRecorder.tap`), or Swift's isolation check traps on that thread.
+- **Shared with the Mac by reference, never copied**: `Sources/SigmaFlow/Meetings/MeetingNaming.swift`
+  (split out of MeetingFiles.swift for this; Foundation only, keep it so), the fonts and the painting.
+  Only the Carbon icons are copies, in the asset catalog. The tokens in `DesignSystem.swift` mirror
+  `DS` by name.
+- **A phone meeting is the Mac's folder**, `Documents/Meetings/<yyyy>/<MM Month>/<name>/<name>.m4a`
+  (in the Files app under SigmaFlow), recorded into `Application Support/Recording` and moved at
+  Stop, in `MeetingRecorder.fileSettings`' format: sending one is moving a folder.
+- Built so far (21 Dec 2026): the list, recording with pause, the timer and meter, filing. Not yet:
+  live words, transcription (FluidAudio), the transcript and player, sending to the Mac and its
+  receiver (which PRIVACY.md must describe in the same commit), the Live Activity, search and settings.
+- The simulator's microphone can't be reached from a shell launch (`AURemoteIO` times out and
+  aborts), so `-recordCheck SECONDS` in a debug build records that long on a device and writes a
+  test tone through the same writer in the simulator.
+
 ### Snippets
 
 `Snippets/SnippetStore.swift` — a trigger phrase → saved text, matched whole-phrase and

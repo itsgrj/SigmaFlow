@@ -41,7 +41,7 @@ ifeq ($(strip $(SIGN_ID)),)
 SIGN_ID := -
 endif
 
-.PHONY: all build app run install clean dmg release sparkle-tools extension-zip site site-preview
+.PHONY: all build app run install clean dmg release sparkle-tools extension-zip site site-preview ios ios-run
 
 all: app
 
@@ -262,6 +262,23 @@ site:
 site-preview: site
 	@echo "http://localhost:8765"
 	@python3 -m http.server 8765 --bind 127.0.0.1 -d "$(SITE)"
+
+## The iPhone app (iOS/), built for the simulator. Its derived data sits in the build cache
+## too, away from the synced folder. A real iPhone needs a signing team in Xcode first.
+IOSPROJ    := iOS/SigmaFlow iPhone.xcodeproj
+IOSDATA    := $(STAGE)/ios
+IOSSIM     ?= iPhone 18 Pro
+IOSAPP     := $(IOSDATA)/Build/Products/Debug-iphonesimulator/SigmaFlow.app
+
+ios:
+	xcodebuild -project "$(IOSPROJ)" -scheme "SigmaFlow iPhone" -destination 'platform=iOS Simulator,name=$(IOSSIM)' \
+		-derivedDataPath "$(IOSDATA)" -quiet build
+
+ios-run: ios
+	-xcrun simctl boot "$(IOSSIM)"
+	open -a Simulator
+	xcrun simctl install "$(IOSSIM)" "$(IOSAPP)"
+	xcrun simctl launch --terminate-running-process "$(IOSSIM)" com.grj.sigmaflow.iphone
 
 clean:
 	@rm -rf .build "$(STAGE)" "$(SCRATCH)"
