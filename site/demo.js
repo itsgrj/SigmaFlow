@@ -9,6 +9,11 @@
 // SigmaFlow's on-device models. PRIVACY.md says what that means. Nothing is stored or sent by
 // the page itself; only the theme choice is kept, in this browser.
 //
+// With SigmaFlow running on this Mac, the app takes Right ⌘ before the page sees it and types into
+// whatever has focus. So an unseen text box lies over the headline and keeps the focus: the app's
+// words land there, the page draws them as the headline and moves on a step, and the Return Power
+// mode presses sends them. The page's own try-it writes into the same box.
+//
 // ?demo=STATE draws one state of the Paper boards without a microphone, for checking the build:
 // idle, listening, holding, writing, typed, handsfree, typed2, power, sent, blocked, unsupported, nothing.
 
@@ -87,12 +92,13 @@
   const clock = (ms) => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
   /* ---------- the field and the steps ---------- */
-  const field = $('.field'), sub = $('.sub'), sent = $('.sent'), cta = $('.cta'), words = $('.words');
+  const field = $('.field'), box = $('.field-input'), sub = $('.sub'), sent = $('.sent'), cta = $('.cta'), words = $('.words');
   let typed = '';
   let step = 1; // 1 hold, 2 tap twice, 3 Power mode, 4 done
   const placeholders = { desk: 'Hold Right ⌘ and talk.', phone: 'Hold the key and talk.', end: 'Now try it in every app.' };
   function renderField() {
     const placeholder = step === 4 ? placeholders.end : phone() ? placeholders.phone : placeholders.desk;
+    if (box.value !== typed) box.value = typed;
     field.classList.toggle('long', typed.length > 40);
     field.innerHTML = typed
       ? `<span class="typed">${escapeHTML(typed)}</span><span class="caret"></span>`
@@ -174,13 +180,16 @@
     return t;
   }
 
+  function send() {
+    sent.querySelector('span').textContent = typed;
+    sent.classList.add('on');
+    typed = '';
+    step = 4;
+  }
   function land(text, how) {
     typed = typed ? typed + ' ' + text : text;
     if (how === 'power') {
-      sent.querySelector('span').textContent = typed;
-      sent.classList.add('on');
-      typed = '';
-      step = 4;
+      send();
     } else if (phone()) {
       step = Math.max(step, 2);
     } else if (how === 'latched' && step <= 2) {
@@ -191,6 +200,45 @@
     pointerKey = step;
     renderStep();
   }
+
+  /* ---------- the text box: SigmaFlow's own words, typing, and Return ---------- */
+  box.addEventListener('input', () => {
+    // What went in, and where: the app inserts a whole dictation at once, a person a letter.
+    const before = typed, after = box.value;
+    let start = 0;
+    while (start < before.length && start < after.length && before[start] === after[start]) start++;
+    let end = 0;
+    while (end < before.length - start && end < after.length - start &&
+      before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+    const chunk = after.slice(start, after.length - end);
+    typed = after;
+    // A dictation put straight after a word gets a space, as the app's next sentence would.
+    if (chunk.length > 1 && start > 0 && !/\s/.test(after[start - 1]) && /^[\p{L}\p{N}]/u.test(chunk)) {
+      typed = after.slice(0, start) + ' ' + after.slice(start);
+      box.value = typed;
+      box.setSelectionRange(start + chunk.length + 1, start + chunk.length + 1);
+    }
+    if (!run && chunk.trim().split(/\s+/).length >= 2) {
+      // SigmaFlow typed here: the next key, as after the page's own dictation.
+      if (step === 1) step = 2; else if (step === 2) step = 3;
+      pointerKey = step;
+    }
+    renderStep();
+  });
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (!typed.trim()) return;
+    send(); pointerKey = step; renderStep();
+  });
+  // The box keeps the focus, so the app always has somewhere to type. Tabbing away still works.
+  function keepFocus(force) {
+    if (phone() || !force && document.activeElement !== document.body) return;
+    if (document.activeElement !== box) box.focus({ preventScroll: true });
+  }
+  box.addEventListener('blur', () => setTimeout(keepFocus, 0));
+  addEventListener('focus', () => keepFocus());
+  document.addEventListener('mouseup', () => setTimeout(() => keepFocus(true), 0));
 
   /* ---------- listening ---------- */
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -397,5 +445,6 @@
   renderStep();
   fit();
   placePointers();
+  keepFocus();
   if (params.get('demo')) demoState(params.get('demo'));
 })();

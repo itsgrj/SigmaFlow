@@ -1395,6 +1395,11 @@ publish `docs/` itself: every mockup would get an indexed URL.
   WRITING, notices) shows above the keyboard. After each step the line under the field names the
   next key and the pointer moves to it; the demo ends at Power mode with the download. Autowrite
   and styles are named, not demoed: a static page has no AI model.
+- **With SigmaFlow running, the app does the typing** (28 Dec 2026, Gokul's first try in Chrome:
+  nothing landed). The app's tap swallows Right ⌘, so the page never sees the key, and with no
+  text box focused the app copied the words. An unseen `<textarea class="field-input">` lies over
+  the headline and keeps the focus; what lands in it is drawn as the headline, a dictation (two
+  words or more at once) moves the page a step, and Return sends. Keep it focusable and on top.
 - **Speech is the browser's own** (Web Speech API): Chrome sends the sound to Google, Safari to
   Apple, Firefox has none (NOT IN THIS BROWSER). PRIVACY.md's "The website" says so; keep it
   true. The page keeps nothing but the theme choice.
