@@ -35,7 +35,12 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .parakeetUnified:
             "The most accurate English, punctuation included."
         case .nemotron:
-            "Live multilingual transcription. Detects the language on its own."
+            // Measured on FLEURS, 30 Dec 2026, 35 languages: under 20% WER in ar de en es fr
+            // hi it ja nl pl pt ru tr uk vi zh. Not "100+ languages" or "detects the language":
+            // Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Odia and Urdu came out in
+            // Devanagari (106 to 132% WER), Persian, Thai, Indonesian and Malay were unusable,
+            // and the first words go missing when speech starts with no silence before it.
+            "Live text in English and the main European languages."
         case .parakeet110m:
             "Small and quick. Good when your Mac is short on space."
         case .cohere:
@@ -48,7 +53,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .apple: "macOS system languages"
         case .parakeetV3: "25 languages"
         case .parakeetUnified: "English only"
-        case .nemotron: "100+ languages"
+        case .nemotron: "16 languages"
         case .parakeet110m: "English only"
         case .cohere: "14 languages"
         }

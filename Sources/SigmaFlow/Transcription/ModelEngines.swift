@@ -200,8 +200,9 @@ actor NemotronModels {
     }
 }
 
-/// Nemotron Speech Streaming Multilingual 0.6B: live text in the overlay, language
-/// detected automatically from the audio itself.
+/// Nemotron Speech Streaming Multilingual 0.6B: live text in the overlay, prompt `auto`.
+/// Good in English and the main European languages only (see `SpeechModelID.blurb`); a
+/// language hint makes it worse (`<unk>` floods), so none is passed.
 actor NemotronEngine: TranscriptionEngine {
     private var continuation: AsyncThrowingStream<TranscriptionChunk, Error>.Continuation?
 
@@ -215,7 +216,7 @@ actor NemotronEngine: TranscriptionEngine {
         let manager = try await NemotronModels.shared.manager()
         await manager.reset()
         await manager.setPartialCallback { text in
-            continuation.yield(TranscriptionChunk(text: text, isFinal: false))
+            continuation.yield(TranscriptionChunk(text: Self.withoutTags(text), isFinal: false))
         }
         return stream
     }
@@ -238,7 +239,7 @@ actor NemotronEngine: TranscriptionEngine {
             let text = try await manager.finish()
             continuation?.yield(
                 TranscriptionChunk(
-                    text: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                    text: Self.withoutTags(text).trimmingCharacters(in: .whitespacesAndNewlines),
                     isFinal: true
                 )
             )
@@ -247,6 +248,20 @@ actor NemotronEngine: TranscriptionEngine {
             Log.speech.error("Nemotron streaming failed: \(error.localizedDescription)")
             continuation?.finish(throwing: error)
         }
+    }
+}
+
+extension NemotronEngine {
+    /// Drops the model's own tokens that leak into its text: a language tag such as
+    /// `<mt-MT>` (it ended 43 of 100 Persian clips on FLEURS) and `<unk>`. Nobody says
+    /// either, so nothing a person said is lost.
+    static func withoutTags(_ text: String) -> String {
+        text.replacingOccurrences(
+            of: #"<(?:unk|[a-z]{2,3}(?:-[A-Za-z0-9]{2,4})*)>"#,
+            with: "",
+            options: .regularExpression
+        )
+        .replacingOccurrences(of: "  +", with: " ", options: .regularExpression)
     }
 }
 
@@ -296,7 +311,16 @@ actor CohereModelStore {
 }
 
 /// Cohere Transcribe, batch. The accuracy ceiling; 14 languages; noticeably slower.
+///
+/// Cohere has no language detection: it decodes in the language it is told, English by
+/// default, and given French or Japanese speech as English it half-translates ("He ajouted
+/// that…"; FLEURS French WER 17.3% vs 6.6% with the language, Japanese CER 52.2% vs 4.4%).
+/// SigmaFlow has no language setting, so the language is the first of the Mac's preferred
+/// languages (System Settings, Language & Region) that Cohere knows, else English. Someone
+/// who dictates in a language below English in that list still gets English.
 actor CohereEngine: TranscriptionEngine {
+    /// Read when the engine is made, which is once per utterance like every engine.
+    private let language = CohereEngine.language(preferred: Locale.preferredLanguages)
     private var samples: [Float] = []
     private var continuation: AsyncThrowingStream<TranscriptionChunk, Error>.Continuation?
     private let converter = AudioConverter()
@@ -309,6 +333,7 @@ actor CohereEngine: TranscriptionEngine {
         samples.removeAll(keepingCapacity: true)
         let (stream, continuation) = AsyncThrowingStream<TranscriptionChunk, Error>.makeStream()
         self.continuation = continuation
+        Log.speech.info("Cohere: language \(self.language.rawValue, privacy: .public)")
         _ = try await CohereModelStore.shared.models()
         return stream
     }
@@ -332,7 +357,11 @@ actor CohereEngine: TranscriptionEngine {
         guard samples.count >= 1_600 else { return }
         do {
             let store = try await CohereModelStore.shared.models()
-            let result = try await store.pipeline.transcribeLong(audio: samples, models: store.models)
+            let result = try await store.pipeline.transcribeLong(
+                audio: samples,
+                models: store.models,
+                language: language
+            )
             continuation?.yield(
                 TranscriptionChunk(
                     text: result.text.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -344,5 +373,18 @@ actor CohereEngine: TranscriptionEngine {
             continuation?.finish(throwing: error)
             continuation = nil
         }
+    }
+}
+
+extension CohereEngine {
+    /// The first of `preferred` (BCP 47 tags, most preferred first, as
+    /// `Locale.preferredLanguages` gives them) whose language Cohere decodes, else English.
+    /// "zh-Hans-CN" and "zh-Hant-TW" are both Chinese, "pt-BR" Portuguese.
+    static func language(preferred: [String]) -> CohereAsrConfig.Language {
+        for tag in preferred {
+            guard let code = Locale(identifier: tag).language.languageCode?.identifier else { continue }
+            if let language = CohereAsrConfig.Language(rawValue: code) { return language }
+        }
+        return .english
     }
 }
