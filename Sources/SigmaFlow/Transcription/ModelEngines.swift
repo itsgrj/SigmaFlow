@@ -16,6 +16,7 @@ import Foundation
 enum SpeechModelStores {
     static func download(
         _ model: SpeechModelID,
+        tinyASR choice: TinyASRChoice? = nil,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws {
         let handler: ProgressHandler = { progress in
@@ -34,6 +35,14 @@ enum SpeechModelStores {
             try await NemotronModels.download(progressHandler: handler)
         case .cohere:
             _ = try await CohereModelStore.shared.models(progressHandler: handler)
+        case .tinyASR:
+            // One language's pack only (TinyASRPacks.swift): the one asked for, else the one
+            // the next dictation would use.
+            guard let catalog = TinyASRCatalog.shared,
+                  let choice = choice ?? TinyASRLanguage.current(catalog: catalog) else {
+                throw TinyASRPacks.Failure.noCatalog
+            }
+            try await TinyASRPacks.download(choice, catalog: catalog, onProgress: onProgress)
         }
     }
 
@@ -53,6 +62,9 @@ enum SpeechModelStores {
             _ = try await NemotronModels.shared.manager()
         case .cohere:
             _ = try await CohereModelStore.shared.models()
+        case .tinyASR:
+            guard let choice = TinyASRLanguage.current() else { return }
+            _ = try await TinyASRModelStore.shared.models(for: choice)
         }
     }
 
@@ -65,6 +77,7 @@ enum SpeechModelStores {
         case .parakeetUnified: UnifiedEngine()
         case .nemotron: NemotronEngine()
         case .cohere: CohereEngine()
+        case .tinyASR: TinyASREngine()
         }
     }
 }

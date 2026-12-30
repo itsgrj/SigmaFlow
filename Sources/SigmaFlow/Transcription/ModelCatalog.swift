@@ -13,6 +13,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
     case nemotron
     case parakeet110m
     case cohere
+    case tinyASR
 
     var displayName: String {
         switch self {
@@ -22,6 +23,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .nemotron: "Nemotron Streaming 3.5"
         case .parakeet110m: "Parakeet 110M"
         case .cohere: "Cohere Transcribe"
+        case .tinyASR: "TinyASR"
         }
     }
 
@@ -45,6 +47,13 @@ enum SpeechModelID: String, CaseIterable, Sendable {
             "Small and quick. Good when your Mac is short on space."
         case .cohere:
             "The most accurate. Slower, and a big download."
+        case .tinyASR:
+            // Measured 30 Dec 2026 (FLEURS and Indian sets, file mode, beam 4): the best of
+            // SigmaFlow's engines in Hindi, Tamil, Bengali, Malayalam, Thai, Indonesian, Malay,
+            // Persian, Urdu, Gujarati, Punjabi, Hebrew and Turkish, and it writes the English
+            // words of Hindi-English and Tamil-English speech in English. Behind Parakeet in
+            // English, so it isn't sold for English.
+            "Best for Indian languages, Thai and Persian. English words stay in English."
         }
     }
 
@@ -56,6 +65,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .nemotron: "16 languages"
         case .parakeet110m: "English only"
         case .cohere: "14 languages"
+        case .tinyASR: "73 languages"
         }
     }
 
@@ -67,6 +77,9 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .nemotron: "716 MB"
         case .parakeet110m: "160 MB"
         case .cohere: "1.6 GB"
+        // On disk, unpacked: 35 to 50 MB a pack (30 to 40 MB to download), one pack per
+        // language you use, plus a 2 MB voice detector once.
+        case .tinyASR: "35 to 50 MB a language"
         }
     }
 
@@ -74,7 +87,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
     /// release instead.
     var streamsLiveText: Bool {
         switch self {
-        case .apple, .parakeetUnified, .nemotron: true
+        case .apple, .parakeetUnified, .nemotron, .tinyASR: true
         case .parakeetV3, .parakeet110m, .cohere: false
         }
     }
@@ -88,7 +101,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
     var isEnglishOnly: Bool {
         switch self {
         case .parakeetUnified, .parakeet110m: true
-        case .apple, .parakeetV3, .nemotron, .cohere: false
+        case .apple, .parakeetV3, .nemotron, .cohere, .tinyASR: false
         }
     }
 
@@ -102,6 +115,7 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .nemotron: 4
         case .parakeet110m: 2
         case .cohere: 5
+        case .tinyASR: 4
         }
     }
 
@@ -114,15 +128,17 @@ enum SpeechModelID: String, CaseIterable, Sendable {
         case .nemotron: 4
         case .parakeet110m: 5
         case .cohere: 2
+        case .tinyASR: 4
         }
     }
 
     /// Folder under Application Support/FluidAudio/Models where the files land.
     /// Matches FluidAudio's `Repo.folderName` (plus variant subpath where the repo
-    /// ships variants) for each model. Nil for Apple.
+    /// ships variants) for each model. Nil for Apple, and for TinyASR, whose packs live under
+    /// Application Support/SigmaFlow/Models/TinyASR (`TinyASRCatalog.folder`).
     var modelFolder: String? {
         switch self {
-        case .apple: nil
+        case .apple, .tinyASR: nil
         case .parakeetV3: "parakeet-tdt-0.6b-v3"
         case .parakeetUnified: "parakeet-unified-en-0.6b"
         case .nemotron: "nemotron-multilingual/multilingual/\(NemotronModels.chunkMs)ms"
@@ -176,7 +192,15 @@ final class ModelLibrary {
             .appendingPathComponent("Models", isDirectory: true)
     }
 
+    /// For TinyASR: the pack of the language the next dictation would use, and the voice
+    /// detector. Another language's pack on disk doesn't count.
     nonisolated static func isOnDisk(_ model: SpeechModelID) -> Bool {
+        if model == .tinyASR {
+            guard let catalog = TinyASRCatalog.shared, let choice = TinyASRLanguage.current(catalog: catalog) else {
+                return false
+            }
+            return TinyASRPacks.isReady(choice, catalog: catalog)
+        }
         guard let folder = model.modelFolder else { return true }
         let dir = modelsBaseDirectory.appendingPathComponent(folder, isDirectory: true)
         guard let contents = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else {
@@ -185,8 +209,9 @@ final class ModelLibrary {
         return contents.contains { $0.hasSuffix(".mlmodelc") }
     }
 
-    /// Starts the download for one model and tracks its progress.
-    func download(_ model: SpeechModelID) {
+    /// Starts the download for one model and tracks its progress. For TinyASR, `tinyASR` names
+    /// the language whose pack to fetch; nil is the one the next dictation would use.
+    func download(_ model: SpeechModelID, tinyASR choice: TinyASRChoice? = nil) {
         guard model != .apple, state(of: model) != .downloaded else { return }
         if case .downloading = state(of: model) { return }
         states[model] = .downloading(0)
@@ -201,7 +226,7 @@ final class ModelLibrary {
 
         downloads[model] = Task {
             do {
-                try await SpeechModelStores.download(model, onProgress: onProgress)
+                try await SpeechModelStores.download(model, tinyASR: choice, onProgress: onProgress)
                 guard !Task.isCancelled else { return }
                 states[model] = .downloaded
             } catch {
@@ -219,6 +244,8 @@ final class ModelLibrary {
         guard case .downloading = state(of: model) else { return }
         downloads[model]?.cancel()
         downloads[model] = nil
+        // TinyASR puts a file in place only once it is whole and checked, so packs already
+        // there stay: they belong to other languages, or are this one's finished half.
         if let folder = model.modelFolder {
             let dir = Self.modelsBaseDirectory.appendingPathComponent(folder, isDirectory: true)
             try? FileManager.default.removeItem(at: dir)
@@ -227,13 +254,42 @@ final class ModelLibrary {
     }
 
     /// Removes a model's files from disk. The active model falls back to Apple first.
+    /// TinyASR's every pack goes, whichever languages they are for.
     func delete(_ model: SpeechModelID) {
-        guard let folder = model.modelFolder else { return }
+        let dir: URL
+        if model == .tinyASR {
+            dir = TinyASRCatalog.rootFolder
+        } else {
+            guard let folder = model.modelFolder else { return }
+            dir = Self.modelsBaseDirectory.appendingPathComponent(folder, isDirectory: true)
+        }
         if Settings.shared.activeModel == model {
             Settings.shared.activeModel = .apple
         }
-        let dir = Self.modelsBaseDirectory.appendingPathComponent(folder, isDirectory: true)
         try? FileManager.default.removeItem(at: dir)
         states[model] = .notDownloaded
+    }
+
+    /// TinyASR's pack for `choice`, downloaded through `download(_:)` when it isn't here, so
+    /// the Models page shows the progress while the first hold in a new language waits.
+    func prepareTinyASR(_ choice: TinyASRChoice) async throws {
+        guard let catalog = TinyASRCatalog.shared else { throw TinyASRPacks.Failure.noCatalog }
+        if TinyASRPacks.isReady(choice, catalog: catalog) {
+            if case .downloading = state(of: .tinyASR) {} else { states[.tinyASR] = .downloaded }
+            return
+        }
+        // Twice at most: a download already running (started on the Models page) may be for
+        // another language's pack; when it ends without this one, this one starts.
+        for _ in 0..<2 where !TinyASRPacks.isReady(choice, catalog: catalog) {
+            if downloads[.tinyASR] == nil {
+                // A row reading Downloaded for another language's pack would block the download.
+                states[.tinyASR] = .notDownloaded
+                download(.tinyASR, tinyASR: choice)
+            }
+            await downloads[.tinyASR]?.value
+        }
+        guard TinyASRPacks.isReady(choice, catalog: catalog) else {
+            throw TranscriptionError.modelInstallFailed("the language pack didn\u{2019}t download. Check your connection and try again.")
+        }
     }
 }

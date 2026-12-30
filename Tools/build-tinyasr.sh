@@ -10,7 +10,8 @@
 # --source  an existing tinyasr git checkout; only the pinned commit's tree is read from it (`git archive`), so local
 #           edits there never reach the build. Without it the pinned commit is fetched from GitHub (models left out).
 # --work    where the source copy and cargo's target folders go. Default: the build cache, never this synced tree.
-# --out     default: Vendor/TinyASR in this repo. The patch is always read from there (tdt-blank-peek.patch).
+# --out     default: Vendor/TinyASR in this repo. The patches are always read from there: tdt-blank-peek.patch (file
+#           mode's blank-skip fallback), then c-api-context-phrases.patch (phrase biasing in the C API).
 #
 # Needs Rust from rustup (~/.cargo/bin is used when cargo is not on PATH) with the targets aarch64-apple-darwin,
 # aarch64-apple-ios, aarch64-apple-ios-sim and wasm32-unknown-unknown, plus the pinned nightly with rust-src for the
@@ -38,8 +39,8 @@ while [ $# -gt 0 ]; do
     *) echo "build-tinyasr.sh: unknown argument $1" >&2; exit 2;;
   esac
 done
-PATCH=$REPO/Vendor/TinyASR/tdt-blank-peek.patch
-[ -f "$PATCH" ] || { echo "build-tinyasr.sh: no patch at $PATCH" >&2; exit 1; }
+PATCHES=("$REPO/Vendor/TinyASR/tdt-blank-peek.patch" "$REPO/Vendor/TinyASR/c-api-context-phrases.patch")
+for p in "${PATCHES[@]}"; do [ -f "$p" ] || { echo "build-tinyasr.sh: no patch at $p" >&2; exit 1; }; done
 
 command -v cargo >/dev/null || export PATH="$HOME/.cargo/bin:$PATH"
 command -v cargo >/dev/null || { echo "build-tinyasr.sh: no cargo (install Rust with rustup)" >&2; exit 1; }
@@ -54,7 +55,7 @@ if [ $WASM = 1 ]; then
 fi
 
 # 1. The pinned tree, without the models (1.3 GB in upstream's history; they are downloaded at runtime, see
-#    models.json) and without upstream's prebuilt wasm, then the patch.
+#    models.json) and without upstream's prebuilt wasm, then the patches, in order.
 SRC=$WORK/src
 rm -rf "$SRC"; mkdir -p "$SRC"
 if [ -n "$SOURCE" ]; then
@@ -71,16 +72,20 @@ else
   [ "$(git -C "$UP" rev-parse HEAD)" = "$PIN" ] || { echo "build-tinyasr.sh: checkout of $PIN failed" >&2; exit 1; }
   tar -C "$UP" --exclude ./.git -cf - . | tar -x -C "$SRC"
 fi
-patch --quiet -p1 -d "$SRC" < "$PATCH"
+for p in "${PATCHES[@]}"; do patch --quiet -p1 -d "$SRC" < "$p"; done
 
 # Keep the build machine's paths out of the binaries (upstream's web/build.sh does the same).
 export CARGO_PROFILE_RELEASE_TRIM_PATHS=all
 export MACOSX_DEPLOYMENT_TARGET=$APPLE_MIN IPHONEOS_DEPLOYMENT_TARGET=$APPLE_MIN
 
-# 2. The static library per Apple target, debug info and local symbols stripped (23 MB to about 3 MB each: most of it
-#    is Rust's std), then one xcframework with the headers and a module map.
+# 2. The static library per Apple target, prelinked into one object whose only global symbols are the C API
+#    (`_tinyasr_*`, `_tinylid_*`): every other symbol, Rust's std included, becomes local. Without it the library can't
+#    link beside another Rust static library: SigmaFlow for Mac links FluidAudio's text processing, and both define
+#    the unmangled `_rust_eh_personality`. Then debug info and local symbols stripped (23 MB to about 3 MB each: most
+#    of it is Rust's std), and one xcframework with the headers and a module map.
 STAGE=$WORK/stage
 rm -rf "$STAGE"; mkdir -p "$STAGE/include"
+printf '_tinyasr_*\n_tinylid_*\n' > "$STAGE/exports.txt"
 cp "$SRC/include/tinyasr.h" "$SRC/include/tinylid.h" "$STAGE/include/"
 cat > "$STAGE/include/module.modulemap" <<'EOF'
 module CTinyASR {
@@ -91,10 +96,18 @@ module CTinyASR {
 EOF
 LIBS=()
 for t in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim; do
+  case $t in
+    aarch64-apple-darwin) platform=macos;;
+    aarch64-apple-ios) platform=ios;;
+    aarch64-apple-ios-sim) platform=ios-simulator;;
+  esac
   cargo build --quiet --offline --release --features c-api --target "$t" \
     --manifest-path "$SRC/Cargo.toml" --target-dir "$WORK/target"
   mkdir -p "$STAGE/$t"
-  cp "$WORK/target/$t/release/libtinyasr.a" "$STAGE/$t/libtinyasr.a"
+  xcrun ld -r -arch arm64 -platform_version "$platform" "$APPLE_MIN" "$APPLE_MIN" \
+    -exported_symbols_list "$STAGE/exports.txt" -all_load "$WORK/target/$t/release/libtinyasr.a" \
+    -o "$STAGE/$t/tinyasr.o"
+  ZERO_AR_DATE=1 libtool -static -no_warning_for_no_symbols -o "$STAGE/$t/libtinyasr.a" "$STAGE/$t/tinyasr.o"
   ZERO_AR_DATE=1 strip -S -x "$STAGE/$t/libtinyasr.a" 2>/dev/null   # ZERO_AR_DATE: the same bytes every build
   LIBS+=(-library "$STAGE/$t/libtinyasr.a" -headers "$STAGE/include")
 done
@@ -133,5 +146,5 @@ fi
 # 4. Upstream's licence beside the binaries, and checksums of everything built.
 cp "$SRC/LICENSE" "$OUT/LICENSE"
 (cd "$OUT" && find TinyASR.xcframework wasm -type f 2>/dev/null | LC_ALL=C sort | xargs shasum -a 256 > SHA256SUMS)
-echo "build-tinyasr.sh: tinyasr $PIN + $(basename "$PATCH") -> $OUT"
+echo "build-tinyasr.sh: tinyasr $PIN + ${#PATCHES[@]} patches -> $OUT"
 du -sh "$OUT/TinyASR.xcframework" "$OUT"/wasm/*.wasm 2>/dev/null

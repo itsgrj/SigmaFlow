@@ -40,6 +40,20 @@ final class Settings {
         didSet { defaults.set(activeModel.rawValue, forKey: Keys.activeModel) }
     }
 
+    /// The one language TinyASR listens for, as a code from Vendor/TinyASR/models.json
+    /// ("ta", "hi", "hi-Deva", "zh-Hans"). `nil` means automatic: the first of the Mac's
+    /// preferred languages TinyASR has, else English (`TinyASRLanguage.current`, which reads
+    /// the key itself, off the main actor). No picker shows it yet; it is drawn in Paper first.
+    var tinyASRLanguage: String? {
+        didSet {
+            if let tinyASRLanguage, !tinyASRLanguage.isEmpty {
+                defaults.set(tinyASRLanguage, forKey: Keys.tinyASRLanguage)
+            } else {
+                defaults.removeObject(forKey: Keys.tinyASRLanguage)
+            }
+        }
+    }
+
     /// Which microphone records. `nil` means the system default input.
     var microphoneID: String? {
         didSet {
@@ -205,7 +219,7 @@ final class Settings {
     /// The keys worth carrying to another Mac. The microphone is left out on purpose: a
     /// device id from one machine means nothing on the next.
     private static let portableKeys = [
-        Keys.pushToTalkKey, Keys.customHotkey, Keys.activeModel, Keys.overlayMode,
+        Keys.pushToTalkKey, Keys.customHotkey, Keys.activeModel, Keys.tinyASRLanguage, Keys.overlayMode,
         Keys.cleanupEnabled, Keys.smartCleanup, Keys.soundEnabled,
         Keys.startSound, Keys.stopSound, Keys.pauseMedia, Keys.styleEngine, Keys.learnFromCorrections, Keys.fixSpellingAsYouType,
         Keys.defaultStyle, Keys.powerMode, Keys.askToRecordCalls, Keys.recordVideo, Keys.autowriteInstructions,
@@ -252,6 +266,7 @@ final class Settings {
         if let stored = SpeechModelID(rawValue: defaults.string(forKey: Keys.activeModel) ?? "") {
             activeModel = stored
         }
+        tinyASRLanguage = defaults.string(forKey: Keys.tinyASRLanguage)
         overlayMode = OverlayMode(rawValue: defaults.string(forKey: Keys.overlayMode) ?? "") ?? overlayMode
         powerMode = defaults.object(forKey: Keys.powerMode) as? Bool ?? powerMode
         askToRecordCalls = defaults.object(forKey: Keys.askToRecordCalls) as? Bool ?? askToRecordCalls
@@ -279,6 +294,7 @@ final class Settings {
         static let soundEnabled = "soundEnabled"
         static let engine = "engine"
         static let activeModel = "activeModel"
+        static let tinyASRLanguage = TinyASRLanguage.settingKey
         static let smartCleanup = "smartCleanup"
         static let overlayMode = "overlayMode"
         static let powerMode = "powerMode"
@@ -340,6 +356,7 @@ final class Settings {
             activeModel = .apple
         }
         microphoneID = defaults.string(forKey: Keys.microphoneID)
+        tinyASRLanguage = defaults.string(forKey: Keys.tinyASRLanguage)
         overlayMode = OverlayMode(rawValue: defaults.string(forKey: Keys.overlayMode) ?? "") ?? .live
         // Off until switched on: sending without a Return press is a choice, not a default.
         powerMode = defaults.object(forKey: Keys.powerMode) as? Bool ?? false

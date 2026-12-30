@@ -225,8 +225,9 @@ below; down while push-to-talk is already held it is Power mode's companion inst
 
 - `TranscriptionEngine` (actor) — `preferredInputFormat / start / feed / finish`.
   Implementations: `AppleSpeechEngine` (SpeechAnalyzer, macOS 26, no download),
-  `ParakeetEngine` (FluidAudio/CoreML, batch), and `UnifiedEngine` / `NemotronEngine` /
-  `CohereEngine` in [ModelEngines.swift](Sources/SigmaFlow/Transcription/ModelEngines.swift).
+  `ParakeetEngine` (FluidAudio/CoreML, batch), `UnifiedEngine` / `NemotronEngine` /
+  `CohereEngine` in [ModelEngines.swift](Sources/SigmaFlow/Transcription/ModelEngines.swift),
+  and `TinyASREngine` (see TinyASR below).
   `SpeechModelID` in [ModelCatalog.swift](Sources/SigmaFlow/Transcription/ModelCatalog.swift)
   is the catalog; `SpeechModelStores` maps a model to download / warm / engine; `ModelLibrary`
   owns on-disk state and download progress. Adding a model means touching exactly those three.
@@ -244,6 +245,82 @@ Compare mode (one recording replayed through every engine, results side by side)
 on 6 Sep 2026 as a feature nobody used past setup. Old `runs.jsonl` lines may still carry a
 `group` key; the decoder ignores it. Don't rebuild it as a mode — if the question "which
 model is faster?" comes back, answer it from the timings already in the run log.
+
+### TinyASR
+
+31 Dec 2026, dictation only (no meetings, no live notes yet). Telegram's TinyASR (Apache 2.0),
+patched (two patches) and prebuilt in [Vendor/TinyASR](Vendor/TinyASR/README.md)
+(`TinyASR.xcframework`, C API, module `CTinyASR`; `Tools/build-tinyasr.sh` rebuilds it, the
+same bytes every run), is the catalog's eighth model,
+`SpeechModelID.tinyASR`, on the Multilingual tab. Why: one 30 to 40 MB pack per language, and on
+the 30 Dec 2026 evaluation it beat every engine SigmaFlow had in Hindi, Tamil, Bengali,
+Malayalam, Thai, Indonesian, Malay, Persian, Urdu, Gujarati, Punjabi, Hebrew and Turkish, and
+it writes the English words of Hindi-English and Tamil-English speech in English. It loses
+English to Parakeet, so it is never the English pick. Code: `Transcription/TinyASREngine.swift`
+(engine, live pass, final pass, text), `TinyASRPacks.swift` (catalog, language, download,
+loaded model), `TinyASRCheck.swift`.
+
+- **One language per recognition; it never guesses.** `Settings.tinyASRLanguage` holds a code
+  from models.json's `by_language` (`ta`, `hi`, `hi-Deva`, `zh-Hans`), exported with the
+  settings, no picker yet (it is being drawn in Paper; the picker only has to write that key).
+  Unset, it is the first of `Locale.preferredLanguages` TinyASR has, else English
+  (`TinyASRLanguage.current`, which reads `UserDefaults` itself, off the main actor, so
+  `defaults write com.grj.sigmaflow tinyASRLanguage -string ta` switches the next hold).
+  Hindi and Marathi default to plain `hi` / `mr`, which write English words in English
+  (Hindi-English 40.2% WER; `hi-Deva` spells them in Devanagari and scored 76.6 in the
+  30 Dec evaluation). Where two
+  packs have a language: English `en-ru-uk` (7.3 against 9.0), Bengali `bn.tzf` (13.9 against
+  15.6), Persian `en-fa` (as accurate as `fa.tzf`, twice as fast).
+- **Packs download on first need, through `ModelLibrary`** (`prepareTinyASR`), so the Models
+  page shows the progress, from the revision pinned in models.json (bundled as
+  `Contents/Resources/TinyASR/models.json`), into `Application Support/SigmaFlow/Models/TinyASR/
+  <revision>/`: the served .gz and the unpacked file are both sha256-checked, and a file is
+  put in place only once whole and checked. Only the language's pack and the 2 MB voice
+  detector. Delete removes every pack. Measured: en-ru-uk (33 MB) in about 3 s.
+- **Two passes per hold.** Live: a TinyASR session in the library's low-CPU mode, on its own
+  queue, feeds the overlay (first words 0.4 s into speech on Tamil-English turns). Final: on release, the whole hold in file
+  mode at beam 4 with the Dictionary's words as context; that text lands. File mode carries
+  the blank-skip patch and the full context; the session has neither. Audio is kept in full
+  before the live pass sees it, so nothing the live pass does can cost the final text a word.
+- **Things that look like bugs.** The live pass is ended and restarted (its words kept as a
+  fixed prefix) when it falls 2 s behind, a push takes over 1 s, or it has heard 30 s (15 s at
+  a pause): the unpatched session on conversational Tamil once stalled 13.7 s on one push and
+  grew to 4.6 GB, and here a 180 s Tamil hold peaked at 1.5 GB with 60 s caps, 756 MB with
+  these, 412 MB with these in low-CPU mode. `.'` and `.'.` are cut after sentence ends for the Tamil-Telugu-Kannada-Malayalam
+  pack (84 to 97 of 100 FLEURS outputs) and `。.` to `。` for Japanese; an apostrophe inside a
+  word stays. A partial reaching the overlay after the final would replace it, so `close()`
+  shuts the live pass under the lock it yields under, before the final is sent.
+- **The Dictionary biases it, as phrases.** The final pass and the live session get up to 64
+  Dictionary spellings, most recently useful first (`TinyASRText.phrases`, Apple's engine
+  gets 40), through `tinyasr_file_set_context_phrases` / `tinyasr_session_set_context_phrases`,
+  which SigmaFlow's second patch adds to the C API (Vendor/TinyASR,
+  `c-api-context-phrases.patch`). Upstream's limits hold: 64 phrases, each 2 to 12 tokens, only
+  at beam 2 or more. Don't go back to `tinyasr_*_set_context`: its free-text extractor drops
+  any word with a virama (्, ்), nearly every Hindi and Tamil word, and rescued nothing there.
+  With phrases, 10 terms per language rescued 5 of the 9 missed (Tamil 8 to 10 of 10, Hindi 6 to
+  7, English 7 to 9), lost none, and wrote no term into 30 other clips each, WER unchanged.
+- **It links beside FluidAudio because the vendored library is prelinked.** Both are Rust
+  static libraries and both carry the unmangled `_rust_eh_personality`; `Tools/build-tinyasr.sh`
+  prelinks each slice (`ld -r -exported_symbols_list`, `macos`, `ios`, `ios-simulator`) so only
+  `_tinyasr_*` and `_tinylid_*` stay global. A rebuild without that step breaks the Mac link,
+  `swift test` and CI with a duplicate symbol.
+- **Threads**: the performance cores, at most 4 (`TinyASRModels.defaultThreads`), one count
+  for both passes. Final pass on 30 FLEURS Tamil clips (14 s average): 465 ms at 1 thread, 198
+  at 4, 202 at 6, the same text at every count. Live, at 4 threads, costs about 0.75 of a core
+  on read speech in low-CPU mode (0.9 without it, 0.5 at 1 thread) and 0.9 on a 180 s Tamil
+  conversation (1.4 without it, when it also fell behind: 237 of the 355 words shown, against
+  350 in low-CPU mode).
+- **Measured** with `--tinyasr-check` from the staged bundle, 31 Dec 2026, Mac loaded by other
+  work: FLEURS 100 clips each, Tamil 31.7% WER (the unpatched library 27.8: the patch's
+  fallback costs read Tamil, as the vendor README says), Hindi 9.1 (`hi-Deva`) and 10.6 (`hi`),
+  Thai 9.3% CER, Indonesian 5.3; Tamil-English turns 53.4 (the app's meeting routing 68.2),
+  Hindi-English 40.2. Final pass after release: mean 108 to 303 ms per language on 12 to 14 s
+  clips, 74 to 173 ms on 5 to 7 s turns, 4.2 s for a 180 s hold. Peak memory 290 to 380 MB
+  for the whole check process, about 100 to 170 MB of it TinyASR.
+- `SigmaFlow --tinyasr-check AUDIO... [--language ta] [--phrases "a|b"] [--dictionary] [--live
+  [--live-full-cpu]] [--threads N] [--manifest M.jsonl --out OUT.jsonl]` runs the engine on files as
+  a hold does and prints text and timings; `--out` lines read by the eval's `score_common.py`.
+  Run it from the staged bundle (models.json ships inside it); a missing pack downloads.
 
 ### Media pausing
 

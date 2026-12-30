@@ -68,6 +68,14 @@ Settings, Connections.
 SigmaFlow never sells, shares or uses any of this for advertising, and nobody at SigmaFlow
 can see it.
 
+## Speech models
+
+SigmaFlow turns what you say into words on your Mac. A model you pick on the Models page
+downloads once from Hugging Face and then works with no connection. TinyASR downloads one
+language pack, about 30 to 40 MB, from Hugging Face the first time you dictate in that
+language, the same way. These downloads only fetch the model's files: nothing you say, type or
+record is sent with them, and the sound of your dictation never leaves your Mac.
+
 ## The website
 
 The website lets you try SigmaFlow before you download it: hold Right ⌘ and talk, and what you

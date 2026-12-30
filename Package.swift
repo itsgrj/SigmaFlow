@@ -37,6 +37,10 @@ let package = Package(
             path: "Sources/SigmaFlowDictionary",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Telegram's TinyASR (Apache 2.0), patched and prebuilt: Vendor/TinyASR/README.md says
+        // from which commit, what the patches fix and how Tools/build-tinyasr.sh rebuilds it.
+        // Plain static Rust with a C API; the TinyASR dictation engine links it.
+        .binaryTarget(name: "CTinyASR", path: "Vendor/TinyASR/TinyASR.xcframework"),
         // Jakub Antalik's thinking orbs (MIT), copied in from libraries.dev at a fixed commit;
         // Sources/ThinkingOrbsKit/README.md says from where and why it is not a dependency.
         // The live notes card's Tamil line uses it.
@@ -51,6 +55,7 @@ let package = Package(
             dependencies: [
                 "SigmaFlowDictionary",
                 "ThinkingOrbsKit",
+                "CTinyASR",
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXVLM", package: "mlx-swift-lm"),

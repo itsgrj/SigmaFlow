@@ -96,6 +96,9 @@ app: build
 	@# The language check for Tamil meetings: SpeechBrain VoxLingua107 ECAPA (Apache 2.0) as
 	@# CoreML, compiled by the app on first use (Sources/SigmaFlow/Meetings/LanguageCheck.swift).
 	@if [ -d Resources/LanguageCheck ]; then cp -R Resources/LanguageCheck "$(CONTENTS)/Resources/LanguageCheck"; fi
+	@# TinyASR's list of language packs, pinned and hashed (Vendor/TinyASR/README.md): the app
+	@# downloads a pack from it the first time its language is needed (Transcription/TinyASRPacks.swift).
+	@mkdir -p "$(CONTENTS)/Resources/TinyASR" && cp Vendor/TinyASR/models.json "$(CONTENTS)/Resources/TinyASR/models.json"
 	@# The browser extension (BrowserExtension/), copied out by Settings, Connections, Add, for
 	@# the browser to load until it is on the Chrome Web Store.
 	@if [ -d BrowserExtension ]; then cp -R BrowserExtension "$(CONTENTS)/Resources/BrowserExtension"; fi

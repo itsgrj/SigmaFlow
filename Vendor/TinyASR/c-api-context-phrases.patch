@@ -1,0 +1,95 @@
+diff --git a/include/tinyasr.h b/include/tinyasr.h
+index 2e97db7..7fb6ad4 100644
+--- a/include/tinyasr.h
++++ b/include/tinyasr.h
+@@ -150,6 +150,11 @@ const char *tinyasr_session_lang(const tinyasr_session *s); /* the model's code
+  * score <= 0 uses the default (1.5). Passing all NULL/empty clears biasing. */
+ void tinyasr_session_set_context(tinyasr_session *s, const char *title, const char *description,
+                                  const char *caption, float score);
++/* Context biasing from explicit phrases (names, terms) instead of raw text: phrases points to n NUL-terminated UTF-8
++ * strings, most important first. Only the first 64 are used; a phrase must encode to 2 to 12 tokens of the language
++ * (common one-token words are ignored); it is used only by full-context passes at beam 2 or more. score <= 0 uses the
++ * default (1.3). n == 0 clears biasing. The strings are read during the call only. Replaces any earlier context. */
++void tinyasr_session_set_context_phrases(tinyasr_session *s, const char *const *phrases, size_t n, float score);
+ void tinyasr_session_free(tinyasr_session *s);
+ 
+ /* A recorded file, fed in chunks (16 kHz mono float; lang (exactly one), beam and err as for sessions): only the full-context pass,
+@@ -160,6 +165,7 @@ void tinyasr_session_free(tinyasr_session *s);
+ tinyasr_file *tinyasr_file_new(const tinyasr_models *m, const char *lang, uint32_t beam, char *err, size_t err_len);
+ void tinyasr_file_set_context(tinyasr_file *f, const char *title, const char *description,
+                               const char *caption, float score);
++void tinyasr_file_set_context_phrases(tinyasr_file *f, const char *const *phrases, size_t n, float score);
+ void tinyasr_file_push(tinyasr_file *f, const float *pcm, size_t n);
+ void tinyasr_file_finish(tinyasr_file *f);
+ const char *tinyasr_file_lang(const tinyasr_file *f);
+diff --git a/src/ffi.rs b/src/ffi.rs
+index 4d4f8cc..1ce09b2 100644
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -41,6 +41,17 @@ unsafe fn text<'a>(p: *const c_char) -> &'a str {
+     unsafe { CStr::from_ptr(p) }.to_str().unwrap_or("")
+ }
+ 
++/// `n` NUL-terminated UTF-8 strings from `phrases` (null entries and invalid UTF-8 read as "", which the context
++/// builder skips). The caller's strings only need to live for the call: the graph is built from them at once.
++unsafe fn phrase_list<'a>(phrases: *const *const c_char, n: usize) -> Vec<&'a str> {
++    if phrases.is_null() || n == 0 {
++        return Vec::new();
++    }
++    // SAFETY: phrases points to n pointers, each null or NUL-terminated (the caller's contract).
++    (0..n).map(|i| unsafe { text(*phrases.add(i)) }).collect()
++}
++
++
+ /// The reason of a failure, NUL-terminated, cut to fit (at a character's start).
+ /// # Safety: err is null or has err_len bytes.
+ unsafe fn put_err(e: &str, err: *mut c_char, err_len: usize) {
+@@ -486,6 +497,25 @@ pub unsafe extern "C" fn tinyasr_session_set_context(
+     s.s.set_context(&sources, score);
+ }
+ 
++/// Context biasing from explicit phrases (names, terms), the same as `Session::set_context_phrases`: `phrases` points to
++/// `n` NUL-terminated UTF-8 strings, most important first. Only the first 64 are used; a phrase must encode to 2 to 12
++/// tokens of the session's language (common one-token words are ignored); full-context passes use it only at beam 2 or
++/// more. `score <= 0` uses the default (1.3). `n == 0` clears biasing. Replaces `tinyasr_session_set_context`'s graph.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_session_set_context_phrases(
++    s: *mut CSession,
++    phrases: *const *const c_char,
++    n: usize,
++    score: f32,
++) {
++    // SAFETY: s is null or came from tinyasr_session_new; phrases as documented above.
++    let Some(s) = (unsafe { s.as_mut() }) else {
++        return;
++    };
++    let list = unsafe { phrase_list(phrases, n) };
++    s.s.set_context_phrases(&list, score);
++}
++
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_session_free(s: *mut CSession) {
+     if !s.is_null() {
+@@ -534,6 +564,22 @@ pub unsafe extern "C" fn tinyasr_file_set_context(
+     f.f.set_context(&sources, score);
+ }
+ 
++/// Context biasing from explicit phrases for a file transcription; as `tinyasr_session_set_context_phrases`.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_set_context_phrases(
++    f: *mut CFile,
++    phrases: *const *const c_char,
++    n: usize,
++    score: f32,
++) {
++    // SAFETY: f is null or came from tinyasr_file_new; phrases as for the session.
++    let Some(f) = (unsafe { f.as_mut() }) else {
++        return;
++    };
++    let list = unsafe { phrase_list(phrases, n) };
++    f.f.set_context_phrases(&list, score);
++}
++
+ /// Append `n` samples (16 kHz mono float) to the file transcription.
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_file_push(f: *mut CFile, pcm: *const f32, n: usize) {
