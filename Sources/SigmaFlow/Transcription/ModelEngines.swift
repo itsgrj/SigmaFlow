@@ -328,12 +328,13 @@ actor CohereModelStore {
 /// Cohere has no language detection: it decodes in the language it is told, English by
 /// default, and given French or Japanese speech as English it half-translates ("He ajouted
 /// that…"; FLEURS French WER 17.3% vs 6.6% with the language, Japanese CER 52.2% vs 4.4%).
-/// SigmaFlow has no language setting, so the language is the first of the Mac's preferred
-/// languages (System Settings, Language & Region) that Cohere knows, else English. Someone
-/// who dictates in a language below English in that list still gets English.
+/// The language is the Models page's Language popup on Cohere's row (`cohereLanguage`).
+/// Automatic, the default, is the first of the Mac's preferred languages (System Settings,
+/// Language & Region) that Cohere knows, else English; someone who dictates in a language
+/// below English in that list picks it in the popup.
 actor CohereEngine: TranscriptionEngine {
     /// Read when the engine is made, which is once per utterance like every engine.
-    private let language = CohereEngine.language(preferred: Locale.preferredLanguages)
+    private let language = CohereEngine.current()
     private var samples: [Float] = []
     private var continuation: AsyncThrowingStream<TranscriptionChunk, Error>.Continuation?
     private let converter = AudioConverter()
@@ -390,6 +391,23 @@ actor CohereEngine: TranscriptionEngine {
 }
 
 extension CohereEngine {
+    static let settingKey = "cohereLanguage"
+
+    /// What the next dictation uses: the setting when it names a language Cohere decodes,
+    /// otherwise the automatic pick. Reads `UserDefaults` directly, off the main actor.
+    static func current() -> CohereAsrConfig.Language {
+        if let stored = UserDefaults.standard.string(forKey: settingKey),
+           let language = CohereAsrConfig.Language(rawValue: stored) {
+            return language
+        }
+        return language(preferred: Locale.preferredLanguages)
+    }
+
+    /// A language's name in the Mac's own language, for the Language popup.
+    static func name(of language: CohereAsrConfig.Language, locale: Locale = .current) -> String {
+        locale.localizedString(forLanguageCode: language.rawValue) ?? language.englishName
+    }
+
     /// The first of `preferred` (BCP 47 tags, most preferred first, as
     /// `Locale.preferredLanguages` gives them) whose language Cohere decodes, else English.
     /// "zh-Hans-CN" and "zh-Hant-TW" are both Chinese, "pt-BR" Portuguese.

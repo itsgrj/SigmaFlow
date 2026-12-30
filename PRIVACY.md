@@ -72,8 +72,8 @@ can see it.
 
 SigmaFlow turns what you say into words on your Mac. A model you pick on the Models page
 downloads once from Hugging Face and then works with no connection. TinyASR downloads one
-language pack, about 30 to 40 MB, from Hugging Face the first time you dictate in that
-language, the same way. These downloads only fetch the model's files: nothing you say, type or
+language pack, about 30 to 40 MB, from Hugging Face when you pick that language on the Models
+page, or the first time you dictate in it, the same way. These downloads only fetch the model's files: nothing you say, type or
 record is sent with them, and the sound of your dictation never leaves your Mac.
 
 ## The website

@@ -227,7 +227,11 @@ below; down while push-to-talk is already held it is Power mode's companion inst
   Implementations: `AppleSpeechEngine` (SpeechAnalyzer, macOS 26, no download),
   `ParakeetEngine` (FluidAudio/CoreML, batch), `UnifiedEngine` / `NemotronEngine` /
   `CohereEngine` in [ModelEngines.swift](Sources/SigmaFlow/Transcription/ModelEngines.swift),
-  and `TinyASREngine` (see TinyASR below).
+  and `TinyASREngine` (see TinyASR below). Cohere has no language detection and decodes in the
+  language it is told: `Settings.cohereLanguage` (exported), set by the same Language popup on
+  its row ("All 14 come with it", nothing to download), unset meaning Automatic, the first of
+  the Mac's preferred languages Cohere knows, else English (`CohereEngine.current`, which reads
+  the key itself when the engine is made).
   `SpeechModelID` in [ModelCatalog.swift](Sources/SigmaFlow/Transcription/ModelCatalog.swift)
   is the catalog; `SpeechModelStores` maps a model to download / warm / engine; `ModelLibrary`
   owns on-disk state and download progress. Adding a model means touching exactly those three.
@@ -262,8 +266,8 @@ loaded model), `TinyASRCheck.swift`.
 
 - **One language per recognition; it never guesses.** `Settings.tinyASRLanguage` holds a code
   from models.json's `by_language` (`ta`, `hi`, `hi-Deva`, `zh-Hans`), exported with the
-  settings, no picker yet (it is being drawn in Paper; the picker only has to write that key).
-  Unset, it is the first of `Locale.preferredLanguages` TinyASR has, else English
+  settings, and written by the Language popup on TinyASR's row (see the next point).
+  Unset, it is Automatic: the first of `Locale.preferredLanguages` TinyASR has, else English
   (`TinyASRLanguage.current`, which reads `UserDefaults` itself, off the main actor, so
   `defaults write com.grj.sigmaflow tinyASRLanguage -string ta` switches the next hold).
   Hindi and Marathi default to plain `hi` / `mr`, which write English words in English
@@ -271,6 +275,26 @@ loaded model), `TinyASRCheck.swift`.
   30 Dec evaluation). Where two
   packs have a language: English `en-ru-uk` (7.3 against 9.0), Bengali `bn.tzf` (13.9 against
   15.6), Persian `en-fa` (as accurate as `fa.tzf`, twice as fast).
+- **The Language popup** (31 Dec 2026, Paper Explorations, "Models: choosing TinyASR's
+  language, three directions", 1A, Gokul's pick; UI/ModelsPage.swift). Under the row's facts:
+  the popup, and beside it "SigmaFlow listens for Thai only". Its menu is AppKit's own
+  (`MenuPopup` in Equipment.swift, since SwiftUI's `Menu` can't put a size at a line's right
+  end): Automatic with the language it means today, then On this Mac, then Download with each
+  pack's download size from models.json (the .gz, plus the voice detector if it is missing),
+  names from `Locale` in the Mac's language. A pack holding several languages lists each, so
+  Thai's pack puts Lao on this Mac too. Hindi, Marathi and Tamil read "Hindi and English":
+  their plain codes write English words in English (`TinyASRLanguage.mixesEnglish`). Left out
+  of the menu, still reachable by `defaults write`: Arabic's eleven regional codes, `hi-Deva`,
+  `mr-Deva`, `ja-Hira`, `ja-Kana`, `uz-Latin-Russian` (`TinyASRLanguage.isHidden`); 78 lines,
+  73 languages. **The setting changes only once the new pack is here and checked**: picking a
+  language not on the Mac makes it `ModelLibrary.tinyASRSwitch`, the row shows "Download 32
+  MB", then the progress line and its cross, and "Thai keeps working until Urdu is here";
+  dictation keeps the old language meanwhile, so a picked language never makes a hold wait.
+  A failed download shows the row's failure line and Try again. Picking a language already
+  here, or any language while TinyASR is not in use and its current pack isn't here either,
+  writes the setting at once. Delete stops a switch on its way. The facts' size is the
+  current language's pack. `--show-language picked:fa|downloading:fa|failed:fa` draws those
+  states with `--snapshot-dir`, downloading nothing.
 - **Packs download on first need, through `ModelLibrary`** (`prepareTinyASR`), so the Models
   page shows the progress, from the revision pinned in models.json (bundled as
   `Contents/Resources/TinyASR/models.json`), into `Application Support/SigmaFlow/Models/TinyASR/

@@ -218,6 +218,12 @@ enum DS {
         static let progressHeight: CGFloat = 2
         /// The Use button is fixed so the column lines up across rows.
         static let useButtonWidth: CGFloat = 72
+        /// TinyASR's and Cohere's Language line (Paper Explorations, Models: choosing TinyASR's
+        /// language, 1A): its gap above the facts, and between the popup, the download and the note.
+        static let languageLineTop: CGFloat = 8
+        static let languageLineGap: CGFloat = 12
+        /// A Language menu opens this far under its popup.
+        static let menuDrop: CGFloat = 4
         /// A snippet box starts at four lines and grows to about six, then scrolls.
         static let snippetBoxMin: CGFloat = 84
         static let snippetBoxMax: CGFloat = 168

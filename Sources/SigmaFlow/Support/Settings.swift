@@ -43,13 +43,27 @@ final class Settings {
     /// The one language TinyASR listens for, as a code from Vendor/TinyASR/models.json
     /// ("ta", "hi", "hi-Deva", "zh-Hans"). `nil` means automatic: the first of the Mac's
     /// preferred languages TinyASR has, else English (`TinyASRLanguage.current`, which reads
-    /// the key itself, off the main actor). No picker shows it yet; it is drawn in Paper first.
+    /// the key itself, off the main actor). The Models page's Language popup writes it, and
+    /// only once a new language's pack is on this Mac and checked.
     var tinyASRLanguage: String? {
         didSet {
             if let tinyASRLanguage, !tinyASRLanguage.isEmpty {
                 defaults.set(tinyASRLanguage, forKey: Keys.tinyASRLanguage)
             } else {
                 defaults.removeObject(forKey: Keys.tinyASRLanguage)
+            }
+        }
+    }
+
+    /// The one language Cohere Transcribe decodes, as its code ("fr", "ja"). `nil` means
+    /// automatic: the first of the Mac's preferred languages Cohere knows, else English
+    /// (`CohereEngine.language`, which reads the key itself when the engine is made).
+    var cohereLanguage: String? {
+        didSet {
+            if let cohereLanguage, !cohereLanguage.isEmpty {
+                defaults.set(cohereLanguage, forKey: Keys.cohereLanguage)
+            } else {
+                defaults.removeObject(forKey: Keys.cohereLanguage)
             }
         }
     }
@@ -219,7 +233,7 @@ final class Settings {
     /// The keys worth carrying to another Mac. The microphone is left out on purpose: a
     /// device id from one machine means nothing on the next.
     private static let portableKeys = [
-        Keys.pushToTalkKey, Keys.customHotkey, Keys.activeModel, Keys.tinyASRLanguage, Keys.overlayMode,
+        Keys.pushToTalkKey, Keys.customHotkey, Keys.activeModel, Keys.tinyASRLanguage, Keys.cohereLanguage, Keys.overlayMode,
         Keys.cleanupEnabled, Keys.smartCleanup, Keys.soundEnabled,
         Keys.startSound, Keys.stopSound, Keys.pauseMedia, Keys.styleEngine, Keys.learnFromCorrections, Keys.fixSpellingAsYouType,
         Keys.defaultStyle, Keys.powerMode, Keys.askToRecordCalls, Keys.recordVideo, Keys.autowriteInstructions,
@@ -267,6 +281,7 @@ final class Settings {
             activeModel = stored
         }
         tinyASRLanguage = defaults.string(forKey: Keys.tinyASRLanguage)
+        cohereLanguage = defaults.string(forKey: Keys.cohereLanguage)
         overlayMode = OverlayMode(rawValue: defaults.string(forKey: Keys.overlayMode) ?? "") ?? overlayMode
         powerMode = defaults.object(forKey: Keys.powerMode) as? Bool ?? powerMode
         askToRecordCalls = defaults.object(forKey: Keys.askToRecordCalls) as? Bool ?? askToRecordCalls
@@ -295,6 +310,7 @@ final class Settings {
         static let engine = "engine"
         static let activeModel = "activeModel"
         static let tinyASRLanguage = TinyASRLanguage.settingKey
+        static let cohereLanguage = CohereEngine.settingKey
         static let smartCleanup = "smartCleanup"
         static let overlayMode = "overlayMode"
         static let powerMode = "powerMode"
@@ -357,6 +373,7 @@ final class Settings {
         }
         microphoneID = defaults.string(forKey: Keys.microphoneID)
         tinyASRLanguage = defaults.string(forKey: Keys.tinyASRLanguage)
+        cohereLanguage = defaults.string(forKey: Keys.cohereLanguage)
         overlayMode = OverlayMode(rawValue: defaults.string(forKey: Keys.overlayMode) ?? "") ?? .live
         // Off until switched on: sending without a Return press is a choice, not a default.
         powerMode = defaults.object(forKey: Keys.powerMode) as? Bool ?? false

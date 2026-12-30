@@ -76,8 +76,9 @@ struct TinyASRCatalog: Sendable {
 /// One recognition is one language (TinyASR never guesses). Which one is a stored setting,
 /// `tinyASRLanguage`, holding a code from models.json's `by_language` ("ta", "hi", "hi-Deva",
 /// "zh-Hans"). Until it is set, the first of the Mac's preferred languages TinyASR covers, else
-/// English. `defaults write com.grj.sigmaflow tinyASRLanguage -string ta` switches it; the next
-/// hold reads it. The visible picker (designed in Paper) only has to write that key.
+/// English. The Language popup on the Models page writes it (only once a new language's pack
+/// is here and checked); `defaults write com.grj.sigmaflow tinyASRLanguage -string ta` does
+/// too. The next hold reads it.
 struct TinyASRChoice: Sendable, Equatable {
     /// The code passed to the library, exactly as models.json spells it.
     let code: String
@@ -157,6 +158,60 @@ enum TinyASRLanguage {
     }
 }
 
+// MARK: - The menu
+
+/// One line of the Models page's Language menu: a catalog code and its name.
+struct TinyASRMenuLanguage: Sendable, Hashable, Identifiable {
+    let code: String
+    let name: String
+    var id: String { code }
+}
+
+extension TinyASRLanguage {
+    /// Codes TinyASR serves that the menu leaves out, because they read as the same
+    /// language twice: Arabic's eleven regional dialects (the menu has Arabic), Hindi and
+    /// Marathi in Devanagari only (`hi-Deva`, `mr-Deva`: they spell English words in
+    /// Devanagari, which is not how people mix them in), Japanese in kana only, and Uzbek's
+    /// Latin-with-Russian variant. Each still works through `defaults write`.
+    static func isHidden(_ code: String) -> Bool {
+        code.hasPrefix("ar-") || ["hi-Deva", "mr-Deva", "ja-Hira", "ja-Kana", "uz-Latin-Russian"].contains(code)
+    }
+
+    /// Languages whose plain code writes the English words of mixed speech in English
+    /// (measured 30 Dec 2026 for Hindi-English and Tamil-English; Marathi shares Hindi's
+    /// pack and its plain-code rule). The menu names them "Hindi and English".
+    static let mixesEnglish: Set<String> = ["hi", "mr", "ta"]
+
+    /// Every language the menu offers, by name in the Mac's own language.
+    static func menuLanguages(catalog: TinyASRCatalog, locale: Locale = .current) -> [TinyASRMenuLanguage] {
+        catalog.byLanguage.keys
+            .filter { !isHidden($0) }
+            .map { TinyASRMenuLanguage(code: $0, name: name(of: $0, locale: locale)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// A catalog code's name, from Locale: "Thai", "Chinese, Simplified", "Serbian (Latin)".
+    /// models.json spells a few codes its own way; those are mapped to BCP 47 first.
+    static func name(of code: String, locale: Locale = .current) -> String {
+        let identifier = switch code {
+        case "no-Bokmål": "nb"
+        case "no-Nynorsk": "nn"
+        case "sr_latn": "sr-Latn"
+        case "ku-Kurmanji": "kmr"
+        case "ku-Sorani": "ckb"
+        default: code
+        }
+        let name = locale.localizedString(forIdentifier: identifier) ?? code
+        guard mixesEnglish.contains(code), let english = locale.localizedString(forLanguageCode: "en") else { return name }
+        return "\(name) and \(english)"
+    }
+
+    /// What Automatic means on this Mac right now.
+    static func automaticCode(catalog: TinyASRCatalog) -> String {
+        automatic(preferred: Locale.preferredLanguages, catalog: catalog) ?? "en"
+    }
+}
+
 // MARK: - The files
 
 enum TinyASRPacks {
@@ -195,6 +250,17 @@ enum TinyASRPacks {
     static func isReady(_ choice: TinyASRChoice, catalog: TinyASRCatalog) -> Bool {
         let needed = files(for: choice, catalog: catalog)
         return needed.count == 2 && needed.allSatisfy { isReady($0, catalog: catalog) }
+    }
+
+    /// The bytes still to download for a choice: its pack and the voice detector, whichever
+    /// are missing, as served (gzipped). What the Language menu and its button promise.
+    static func downloadBytes(_ choice: TinyASRChoice, catalog: TinyASRCatalog) -> Int {
+        files(for: choice, catalog: catalog).filter { !isReady($0, catalog: catalog) }.reduce(0) { $0 + $1.size }
+    }
+
+    /// A download size as the Models page writes it, whole megabytes: "34 MB".
+    static func megabytes(_ bytes: Int) -> String {
+        "\(max(1, Int((Double(bytes) / 1_000_000).rounded()))) MB"
     }
 
     /// The current language's pack and the voice detector, whatever is missing of them.

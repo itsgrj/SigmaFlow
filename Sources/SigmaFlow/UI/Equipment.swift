@@ -1200,6 +1200,88 @@ struct PopupButton<Selection: Hashable>: View {
     }
 }
 
+/// A popup whose menu is AppKit's own, built the moment it opens: section headings, a tick
+/// on the choice, and a size at the right end of a line (`NSMenuItemBadge`), which SwiftUI's
+/// `Menu` can't draw. The face is `PopupLabel`, the same as every popup. The Models page's
+/// Language popups.
+struct MenuPopup: View {
+    enum Item {
+        case heading(String)
+        case separator
+        case choice(String, badge: String? = nil, isChosen: Bool, action: @MainActor () -> Void)
+    }
+
+    let text: String
+    var width: CGFloat = DS.Control.popupWidth
+    let items: () -> [Item]
+
+    @Environment(\.isSnapshotting) private var isSnapshotting
+    @State private var anchor = MenuPopupAnchor()
+
+    var body: some View {
+        Button { anchor.open(items()) } label: {
+            PopupLabel(text: text, width: width)
+        }
+        .buttonStyle(.plain)
+        .handCursor()
+        // The renderer draws an AppKit view as its stand-in; a snapshot never opens the menu.
+        .background { if !isSnapshotting { MenuPopupAnchorView(anchor: anchor) } }
+    }
+}
+
+/// Holds the popup's AppKit view, so the menu opens under it, and the actions of the menu
+/// that is open.
+@MainActor
+final class MenuPopupAnchor: NSObject {
+    weak var view: NSView?
+    private var actions: [@MainActor () -> Void] = []
+
+    func open(_ items: [MenuPopup.Item]) {
+        guard let view else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        actions = []
+        for item in items {
+            switch item {
+            case .heading(let title):
+                menu.addItem(.sectionHeader(title: title))
+            case .separator:
+                menu.addItem(.separator())
+            case .choice(let title, let badge, let isChosen, let action):
+                let line = NSMenuItem(title: title, action: #selector(choose(_:)), keyEquivalent: "")
+                line.target = self
+                line.tag = actions.count
+                line.state = isChosen ? .on : .off
+                if let badge { line.badge = NSMenuItemBadge(string: badge) }
+                actions.append(action)
+                menu.addItem(line)
+            }
+        }
+        menu.minimumWidth = view.bounds.width
+        let below = view.isFlipped ? view.bounds.height + DS.Material.menuDrop : -DS.Material.menuDrop
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: view)
+    }
+
+    @objc private func choose(_ sender: NSMenuItem) {
+        guard actions.indices.contains(sender.tag) else { return }
+        actions[sender.tag]()
+    }
+}
+
+private struct MenuPopupAnchorView: NSViewRepresentable {
+    let anchor: MenuPopupAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
+    }
+}
+
 /// A popup's face: the current choice and the chevrons in the control fill. Shared by
 /// `PopupButton` and popups whose menu has sections (the Styles page's own model).
 struct PopupLabel: View {

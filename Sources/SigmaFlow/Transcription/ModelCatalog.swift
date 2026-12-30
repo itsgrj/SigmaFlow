@@ -166,9 +166,45 @@ final class ModelLibrary {
     private(set) var states: [SpeechModelID: State] = [:]
     private var downloads: [SpeechModelID: Task<Void, Never>] = [:]
 
+    /// A TinyASR language picked on the Models page whose pack isn't on this Mac yet. The
+    /// setting keeps the old language, so dictation keeps working in it, until the new pack
+    /// has arrived and been checked; only then does `tinyASRLanguage` change.
+    struct TinyASRSwitch: Equatable {
+        enum Target: Equatable {
+            case automatic
+            case language(String)
+        }
+        enum Phase: Equatable {
+            /// Picked; the row offers "Download 34 MB".
+            case waiting
+            case downloading(Double)
+            case failed(String)
+        }
+        let target: Target
+        var phase: Phase
+    }
+
+    private(set) var tinyASRSwitch: TinyASRSwitch?
+    private var switchTask: Task<Void, Never>?
+
     private init() {
         refresh()
+        // `--show-language picked:ur|downloading:ur|failed:ur`: the TinyASR row's language
+        // line in that state, for `--snapshot-dir`. Nothing downloads and no setting changes.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--show-language"), i + 1 < args.count {
+            let parts = args[i + 1].split(separator: ":", maxSplits: 1).map(String.init)
+            let target: TinyASRSwitch.Target = parts.count > 1 ? .language(parts[1]) : .automatic
+            let phase: TinyASRSwitch.Phase = switch parts[0] {
+            case "downloading": .downloading(0.64)
+            case "failed": .failed(Self.downloadFailed)
+            default: .waiting
+            }
+            tinyASRSwitch = TinyASRSwitch(target: target, phase: phase)
+        }
     }
+
+    nonisolated static let downloadFailed = "Download failed. Check your connection and try again."
 
     /// Re-reads the disk. Cheap; call whenever the page appears.
     func refresh() {
@@ -232,7 +268,7 @@ final class ModelLibrary {
             } catch {
                 guard !Task.isCancelled else { return }
                 Log.speech.error("Download failed for \(model.rawValue): \(error.localizedDescription)")
-                states[model] = .failed("Download failed. Check your connection and try again.")
+                states[model] = .failed(Self.downloadFailed)
             }
             downloads[model] = nil
         }
@@ -266,8 +302,91 @@ final class ModelLibrary {
         if Settings.shared.activeModel == model {
             Settings.shared.activeModel = .apple
         }
+        // A language on its way would land in a folder that was just emptied, and switch the
+        // setting to a model nobody is using: it stops with the rest.
+        if model == .tinyASR { cancelTinyASRSwitch() }
         try? FileManager.default.removeItem(at: dir)
         states[model] = .notDownloaded
+    }
+
+    // MARK: TinyASR's language
+
+    /// The language a switch target names, with the pack it needs.
+    func tinyASRChoice(for target: TinyASRSwitch.Target) -> TinyASRChoice? {
+        guard let catalog = TinyASRCatalog.shared else { return nil }
+        switch target {
+        case .automatic: return TinyASRLanguage.choice(code: TinyASRLanguage.automaticCode(catalog: catalog), catalog: catalog)
+        case .language(let code): return TinyASRLanguage.choice(code: code, catalog: catalog)
+        }
+    }
+
+    /// A pick from the Language popup. A language already on this Mac becomes the setting at
+    /// once. So does any language while TinyASR isn't in use and the current one's pack isn't
+    /// here either: there is nothing to keep working, and the row's own Download fetches it.
+    /// Otherwise the pick waits, as `tinyASRSwitch`, for its pack, so a picked language never
+    /// makes a hold wait for a download (`prepareTinyASR` stays for Automatic, whose language
+    /// can change under it when the Mac's does).
+    func chooseTinyASR(_ target: TinyASRSwitch.Target) {
+        guard let catalog = TinyASRCatalog.shared, let choice = tinyASRChoice(for: target) else { return }
+        cancelTinyASRSwitch()
+        let nothingToKeep = !Self.isOnDisk(.tinyASR) && Settings.shared.activeModel != .tinyASR
+        if TinyASRPacks.isReady(choice, catalog: catalog) || nothingToKeep {
+            // A download of the old language's pack running in the row is no longer wanted.
+            if case .downloading = state(of: .tinyASR) { cancelDownload(.tinyASR) }
+            setTinyASRLanguage(target)
+            return
+        }
+        tinyASRSwitch = TinyASRSwitch(target: target, phase: .waiting)
+    }
+
+    /// The row's Download (and Try again) for a waiting pick.
+    func downloadTinyASRSwitch() {
+        guard let catalog = TinyASRCatalog.shared, var pending = tinyASRSwitch,
+              let choice = tinyASRChoice(for: pending.target) else { return }
+        if case .downloading = pending.phase { return }
+        pending.phase = .downloading(0)
+        tinyASRSwitch = pending
+        let target = pending.target
+        switchTask?.cancel()
+        switchTask = Task {
+            do {
+                try await TinyASRPacks.download(choice, catalog: catalog) { fraction in
+                    Task { @MainActor in ModelLibrary.shared.switchProgress(target, fraction) }
+                }
+                guard !Task.isCancelled, tinyASRSwitch?.target == target else { return }
+                // Every file was hash-checked as it went in; this says all of them are there.
+                guard TinyASRPacks.isReady(choice, catalog: catalog) else { throw TinyASRPacks.Failure.download(choice.pack) }
+                tinyASRSwitch = nil
+                switchTask = nil
+                setTinyASRLanguage(target)
+            } catch {
+                guard !Task.isCancelled, tinyASRSwitch?.target == target else { return }
+                Log.speech.error("TinyASR: \(choice.pack, privacy: .public) didn't download: \(error.localizedDescription)")
+                tinyASRSwitch?.phase = .failed(Self.downloadFailed)
+                switchTask = nil
+            }
+        }
+    }
+
+    /// The cross beside the language's progress line, a new pick, or Delete. The old
+    /// language stays; a pack file already put in place stays too, checked and whole.
+    func cancelTinyASRSwitch() {
+        switchTask?.cancel()
+        switchTask = nil
+        tinyASRSwitch = nil
+    }
+
+    private func switchProgress(_ target: TinyASRSwitch.Target, _ fraction: Double) {
+        guard tinyASRSwitch?.target == target, case .downloading = tinyASRSwitch?.phase else { return }
+        tinyASRSwitch?.phase = .downloading(fraction)
+    }
+
+    private func setTinyASRLanguage(_ target: TinyASRSwitch.Target) {
+        switch target {
+        case .automatic: Settings.shared.tinyASRLanguage = nil
+        case .language(let code): Settings.shared.tinyASRLanguage = code
+        }
+        refresh()
     }
 
     /// TinyASR's pack for `choice`, downloaded through `download(_:)` when it isn't here, so
