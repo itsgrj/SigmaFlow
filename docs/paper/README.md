@@ -30,11 +30,9 @@ stays frozen as history.
    it is. No literal colour or size in a design; add the token in the app and here in the same
    change. Shadows, blurs and motion have no Paper token; they are written on Tokens, Space and
    shape.
-4. **Masters, until Paper has components.** Paper has no linked components yet (its docs list them
-   as coming). The Components pages hold one master per state; screens use copies
-   (`<x-paper-clone>` or duplicate), never new drawings. When a master changes, find its copies by
-   layer name (`find_nodes`) and change them too. When Paper ships components, each master
-   becomes one.
+4. **Components.** Since 31 Dec 2026 the file's building blocks are Paper components (the file's
+   components panel lists them). Screens use instances and set props; change a component to change
+   every screen. A few bespoke overlays are still masters (see the 31 Dec entry).
 5. **Names.** Artboards are `Page / Tab / State` (`Meetings / Transcript / Playing`), never
    numbers. Masters are `Kind / Variant / State` (`Button / Secondary / Hover`,
    `Icon / microphone`). Every layer is named for its role; no `Frame 12`.
@@ -61,9 +59,10 @@ stays frozen as history.
 | 00 First open | p-A-0 | The setup window, step by step |
 | 01 Models to 09 Settings | p-B-0 to p-J-0 | One page per sidebar page, in sidebar order |
 | 10 Overlays | p-K-0 | The overlays in place on a desktop |
+| iPhone app | PaQ | The iPhone app's screens and its kit of components |
 | Flows | p-L-0 | Journeys built from copies of the screens |
 
-Dividers separate Foundations, Components, Screens and Flows in the page list.
+Dividers separate Foundations, Components, Screens, the iPhone app and Flows in the page list.
 
 What the screen pages held on 28 Nov 2026, when the file was first built against 1.3.3:
 First open 14 (every step and its states), Models 3, Dictations 6 (History in five states,
@@ -77,21 +76,34 @@ the AI model chooser, every overlay) were built from the code alone.
 
 ## Making a screen
 
-1. Duplicate the Window master (`18E-0` on Shell) onto the screen's page
+1. Duplicate the Window frame (`18E-0` on Shell) onto the screen's page
    (`duplicate_nodes` with `parentId: "root_node_<pageId>"`). It carries the painting under its
-   scrim, the sidebar, the traffic lights and an empty Content frame with the page insets
+   scrim, a Sidebar and a TrafficLights instance, and an empty Content frame with the page insets
    (24 top, 28 sides and foot) and the 28 gap between header, tabs, toolbar and card.
-2. Move the selected fill in the sidebar to the screen's page, and swap the two icons' fills
-   (ink for the selected page, ink-secondary for the rest).
-3. Fill Content from copies of the Patterns and Primitives masters.
+2. Set the Sidebar's `selected` prop to the screen's page (`update_props`), and `recording` when
+   a meeting records. Its foot is the version line; pass a RelaunchCard as `foot` only for the
+   update states.
+3. Fill Content with instances of the components (`import X from 'paper:components/<id>'` in
+   `write_jsx`), set through their props. Build by hand only what no component draws yet, and
+   name it `Kind / Variant / Label` like the rest.
 4. Place it: a page's tabs are rows 1000 apart (760 + 240), a tab's states run left to right
    1320 apart (1160 + 160), in the order they happen.
 5. Compare with the render at the same scale and fix before calling it done.
 
-Master ids worth knowing: Window `18E-0`; Page header `12A-0`; Tab strip `12N-0`; List toolbar
-`12Z-0`; Card with rows `13I-0`; List card with editor `14R-0`; Empty card `169-0`; Button
-Secondary `UH-0`, Inverted `U2-0`, Tertiary `V4-0`; Toggle On `XN-0`; Search `WU-0`; Popup
-`WN-0`; Path bar `11J-0`; Faint delete `11A-0`. The Icons page holds every `Icon / <name>`.
+Component ids worth knowing:
+
+| Group | Components |
+|---|---|
+| Primitives | Icon `Ca7`, Button `Ca8`, Field `Ca9`, Popup `CaA`, Search `CaB`, TextArea `CaC`, Toggle `CaD`, Radio `CaE`, Tick `CaF`, Eyebrow `CaG`, KeyChip `CaH`, TagChip `CaI`, StatusLine `CaJ`, CopyButton `CaK`, Meter `CaL`, GaugeLine `CaM`, ProgressLine `CaN`, FaintDelete `CaO`, PathBar `CaP` |
+| Shell | NavItem `CaQ`, TrafficLights `CaR`, RelaunchCard `CaS`, Sidebar `CaT` |
+| Patterns | PageHeader `CaU`, TabStrip `CaV`, ListToolbar `CaW`, CardRow `CaX`, Card `CaY`, CardFooter `CaZ`, EmptyCard `Ca10`, EditActions `Ca11`, EditBox `Ca12`, EntryRow `Ca13`, LabeledField `Ca14` |
+| Overlays | HUD `Ca15`, CorrectionNotice `Ca16`, CallPrompt `Ca17`, BrowserAsk `Ca18` |
+| iPhone | PhoneStatusBar `Ca1`, PhoneHomeIndicator `Ca2`, PhoneMeetingRow `Ca3`, PhoneRecordButton `Ca4`, PhonePauseButton `Ca5`, PhoneRecordingStatus `Ca6` |
+
+Button covers every AppButton: `kind` inverted, secondary, tertiary, outline or answer; `size`
+regular (32), compact (26) or prominent (36); `state`; `icon` before the label and `trailingIcon`
+after it; `iconDimmed`; `fill`. Icon's `name` takes every Carbon icon in `Resources/Icons`; the
+Icons page still shows them all as `Icon / <name>` frames.
 
 ## Fonts
 
@@ -260,3 +272,38 @@ Square since 28 Nov 2026.
   so AirPods never drop to call mode, and the start and stop ticks played through the system's
   sound player. The Cover and 84 Version layers read 1.3.13, the Updates card's own version on
   Your data / Default and Updates too.
+- 31 Dec 2026 (1.3.16), an audit and the iPhone app. **iPhone app** is a page of its own
+  after 10 Overlays, behind its own divider: five 402 by 874 screens as built in
+  iOS/SigmaFlowPhone (iPhone / Meetings / Default, Empty, Microphone off; iPhone / Recording /
+  Recording, Paused) and an "iPhone kit" board. They are built from the file's **first Paper
+  components** (Paper ships them now): PhoneStatusBar, PhoneHomeIndicator, PhoneMeetingRow
+  (`named`, `divider`), PhoneRecordButton (`kind` record or stop), PhonePauseButton (`paused`),
+  PhoneRecordingStatus (`time`, `paused`, `lit`). Change one and every screen follows. New tokens
+  mirror the iPhone's `DS`: `--text-phone-title`, `--leading-phone-title`, `--radius-phone-card`,
+  `--spacing-phone-*`, `--container-phone`. Live words, the transcript, sending to the Mac and
+  the Lock Screen stay in Explorations until they ship. The Mac masters are still masters:
+  turning them into components (rule 4) is its own job. **Models / Multilingual** carries TinyASR
+  (73 languages, 33 MB for English) and the Language line under Cohere ("All 14 come with it") and
+  TinyASR ("SigmaFlow listens for English only"), checked against the 1.3.16 render; Nemotron
+  reads 16 languages and its new line on both Multilingual screens. The Cover, 84 Version layers
+  and the Updates card read 1.3.16. The 60 unnamed "Frame" layers in the delete question masters
+  and Meetings / Transcript / Delete question are named (Picture, Files, Chips, Chip, Footer,
+  Button / Cancel, Button / Delete).
+- 31 Dec 2026, the masters became Paper components. 45 components: Icon (all 61 Carbon icons, one
+  `name` prop), Button (kind inverted, secondary, tertiary, outline, answer; size regular, compact, prominent;
+  state; icon; trailingIcon; iconDimmed; fill), Field, Popup, Search, TextArea, Toggle, Radio, Tick, Eyebrow,
+  KeyChip, TagChip, StatusLine, CopyButton, Meter, GaugeLine, ProgressLine, FaintDelete, PathBar,
+  NavItem, Sidebar (`selected`, `recording`, `foot`; the version line is its default foot, so a
+  release bump is one edit in the component), RelaunchCard, TrafficLights, PageHeader, TabStrip,
+  ListToolbar, Card, CardRow, CardFooter, EmptyCard, EntryRow, LabeledField, EditActions, EditBox,
+  HUD, CorrectionNotice, CallPrompt, BrowserAsk, and the six iPhone ones. The Primitives, Patterns,
+  Shell and Overlay kit pages show instances in place of masters, and every screen and flow was
+  converted, about 1,000 copies, each checked against a before screenshot. Still built by hand, on
+  purpose until the components grow: Meetings and Conversations page headers (key hint under the buttons),
+  transcript path bars (truncate the last part), multi-line text areas, Settings rows (caption
+  measure), Transcribe again (28 tall), the player bar, speaker chips, call pills, and the Overlay
+  kit's Autowrite overlays, Live notes card, Delete question, photo peek and Call prompt / Recording.
+  Meetings / List / Recording's sidebar now shows the live dot the Nav item / Recording master draws.
+  On 2 Jan 2027 Button gained `trailingIcon` (AppButton's, after the label) and the `outline` kind
+  (border, no fill, the Ask Claude bar's Add to Claude), and the last 61 copies became instances:
+  46 Open transcript, 2 What's new, 13 Add to Claude.
